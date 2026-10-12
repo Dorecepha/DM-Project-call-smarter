@@ -1,0 +1,21 @@
+% Owner: Nhi (Peer A) — Step 1 (cleaning 15 pts + data analysis 5 pts)
+% Source material: docs/decisions.md, docs/data-contract.md, eda/01_eda.ipynb (figures in report/figures/).
+\chapter{Data Analysis and Preprocessing}
+\label{ch:preprocessing}
+
+\section{Raw data overview}
+% TODO(Nhi): schema table (docs/data-contract.md), class balance.
+
+\section{Exploratory data analysis}
+% TODO(Nhi): key findings with figures (attributes vs y, unknown values, pdays/previous/poutcome,
+% drift over time, correlated economic indicators).
+
+\section{Leakage: the duration attribute}
+% TODO(Nhi): why duration is dropped; ROC-AUC with vs without.
+
+\section{Cleaning rules}
+% TODO(Nhi): one subsection or table row per decision in docs/decisions.md, with evidence.
+
+\section{Training and test sets}
+% TODO(Nhi): split method, sizes, class ratio; why preprocessing that learns from data is
+% done inside FilteredClassifier instead (leakage rule).

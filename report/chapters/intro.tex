@@ -1,0 +1,23 @@
+% Owner: Tin (leader)
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{Problem and decision point}
+% Keep this sentence: it defines what "a fair input" means throughout the report.
+We predict, immediately before each call, whether the client will subscribe to a term deposit,
+so the bank can rank clients and call the most promising first.
+
+% TODO(Tin): motivation (cost of calls, low success rate ~11.3%).
+
+\section{Dataset}
+We use the UCI Bank Marketing dataset \cite{moro2014,uci_bank}: 41,188 calls of a Portuguese bank
+from May 2008 to November 2010, with 20 input attributes and the target \texttt{y}.
+Details are in Chapter~\ref{ch:preprocessing}.
+% TODO(Tin): expand.
+
+\section{Approach and tools}
+The program is written in Java with the Weka library \cite{witten2016}.
+% TODO(Tin): Steps 1--4; Python only for exploration and charts.
+
+\section{Report structure}
+% TODO(Tin)

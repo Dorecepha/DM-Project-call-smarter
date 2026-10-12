@@ -1,0 +1,42 @@
+# Java / Maven
+code/target/
+code/output/
+code/data/processed/
+*.class
+
+# Submission build
+dist/
+
+# LaTeX
+report/*.pdf
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+*.xdv
+_minted*/
+
+# Python / Jupyter
+__pycache__/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local Claude Code guidance (not committed, by team decision)
+CLAUDE.md

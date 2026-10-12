@@ -1,0 +1,132 @@
+# Call Smarter
+
+**IT160IU Data Mining — programming project, Fall 2026 · International University, VNU-HCM**
+Team: Lê Thái Minh Tín (ITCSIU24086, leader) · Nhi `[ID]` · Nhu `[ID]`
+
+> *We predict, immediately before each call, whether the client will subscribe to a term deposit*,
+> so the bank can rank clients and call the most promising first.
+
+Dataset: UCI Bank Marketing, `bank-additional-full.csv` (41,188 calls, 20 inputs, target `y`, ~11.3% "yes").
+The graded program is **Java 11 + Weka 3.8.6** (ARFF input, 10-fold cross-validation, binary model files
+named after the method, e.g. `DECISIONTREE`). Python is used **only** for exploration and charts in `eda/`.
+
+## Build & run
+
+Requirements: JDK 11 or newer on `PATH`. Maven is **not** needed — the Maven Wrapper downloads it on first use.
+
+**Windows (cmd / PowerShell)**
+```bat
+cd code
+mvnw.cmd -q package
+run.bat preprocess --input data\raw\bank-additional-full.csv --out data\processed
+run.bat train --train data\processed\train.arff --model DECISIONTREE
+```
+
+**macOS / Linux / Git Bash**
+```sh
+cd code
+./mvnw -q package
+./run.sh preprocess --input data/raw/bank-additional-full.csv --out data/processed
+./run.sh train --train data/processed/train.arff --model DECISIONTREE
+```
+
+`mvnw package` compiles, runs the unit tests and produces the runnable jar `code/target/bankmining.jar`.
+`run.bat` / `run.sh` just forward their arguments to `java -jar target/bankmining.jar`.
+
+## CLI contract
+
+```
+java -jar bankmining.jar preprocess --input <raw.csv> --out <dir> [--test-ratio 0.2] [--seed 1]
+java -jar bankmining.jar train      --train <train.arff> --model DECISIONTREE [--out output]
+java -jar bankmining.jar evaluate   --train <train.arff> --test <test.arff> --model DECISIONTREE [--out output]
+java -jar bankmining.jar --help
+```
+
+- All path arguments accept **absolute or relative** paths (relative to the current working directory).
+- `preprocess` writes `<dir>/train.arff` and `<dir>/test.arff` (stratified, seed `Config.SEED`).
+- `train` writes the binary model file `<out>/<MODEL>`, e.g. `output/DECISIONTREE`.
+- `evaluate` is not implemented yet (Nhu).
+- Exit codes: `0` ok, `1` error, `2` bad arguments, `3` not implemented yet.
+
+## Repository map
+
+```
+call-smarter/
+├── code/                  → becomes code/ in the submission zip
+│   ├── pom.xml, mvnw, mvnw.cmd, run.bat, run.sh
+│   ├── data/raw/          bank-additional-full.csv + attribute documentation
+│   ├── data/processed/    train.arff / test.arff (generated, git-ignored)
+│   ├── output/            model files, results.csv (generated, git-ignored)
+│   └── src/main/java/vn/edu/hcmiu/bankmining/
+│       ├── Main.java, Config.java, util/PathUtil.java
+│       ├── data/          DataLoader, Preprocessor (Step 1)
+│       ├── model/         ModelName, ModelFactory (Steps 2–3), ModelIO
+│       └── eval/          Evaluator (Step 4), BusinessEval, DriftExperiment
+├── eda/                   Jupyter exploration + report charts (Python, not graded code)
+├── docs/                  data-contract.md, decisions.md (Step 1 log), meetings.md
+├── report/                LaTeX report (main.tex, one chapter per owner)
+└── scripts/               make_submission.sh / .bat → dist/<IDs_Names>.zip
+```
+
+## The leakage rule
+
+```
+Preprocessor.java (before the split)        FilteredClassifier (inside each CV fold)
+fixed rules that treat each row alone       anything that LEARNS from the data
+  • drop duration                             • impute with mode / mean
+  • recode pdays / derive flags               • normalise / discretise
+  • remove duplicates                         • attribute selection
+  • merge or rename categories                • rebalancing (resampling, SMOTE)
+```
+
+Leakage test for any column: *"At the moment the bank decides whether to call (right before each call),
+would it know this value?"*
+
+## Ownership
+
+| Area | Owner | Reviewer |
+|---|---|---|
+| Repo, `pom.xml`, run scripts, `Main`/CLI, `ModelIO`, submission script | Tin | Nhu |
+| `eda/`, `Preprocessor`, `data-contract.md`, `decisions.md` (Step 1) | Nhi | Tin |
+| `ModelFactory` with J48 (Step 2), `Evaluator` | Nhu | Nhi |
+| Step 3: second classifier + cost-sensitive learning, shared cost config | Tin | Nhu |
+| `BusinessEval`: lift/profit curve, call list | Nhu | Tin |
+| `DriftExperiment` (stretch, after Nov 1) | Nhi | Nhu |
+| Report chapters | each owner writes their step; Tin writes intro/conclusion and final edit | — |
+
+Every `TODO` in the code carries its owner, e.g. `// TODO(Nhi): ...`. Find yours with
+`git grep "TODO(Nhi)"`.
+
+## Workflow rules
+
+- `main` only changes through **pull requests with one approving review** (CODEOWNERS requests the reviewer).
+- One branch per task (`feat/...`, `fix/...`); keep PRs small.
+- Everyone commits from their **own GitHub account**.
+- Only a notebook's owner edits it, and runs **Restart & Run All** before committing.
+- One fixed seed: `Config.SEED`. Never hard-code another.
+- Step 1 decisions are recorded in `docs/decisions.md` before they are implemented.
+
+## Milestones
+
+| | Date | Goal |
+|---|---|---|
+| **M1** | Oct 18 | Skeleton + Step 1 |
+| **M2** | Oct 25 | Code feature-complete |
+| — | Oct 26 – Nov 1 | Midterm week, no project work |
+| **M3** | Nov 8 | Report draft |
+| **M4** | Nov 15 | Done (submission zip on Blackboard) |
+
+## Submission
+
+```sh
+scripts/make_submission.sh      # or scripts\make_submission.bat
+```
+Builds the jar, regenerates `train.arff`/`test.arff`, compiles the report and zips
+`dist/<IDs_Names>/{report.pdf, code/}`. Set the folder name at the top of the script.
+
+## References
+
+- S. Moro, P. Cortez, P. Rita (2014). A data-driven approach to predict the success of bank telemarketing.
+  *Decision Support Systems* 62, 22–31. doi:10.1016/j.dss.2014.03.001
+- UCI Bank Marketing dataset: https://archive.ics.uci.edu/dataset/222/bank+marketing
+- Weka in your Java code: https://waikato.github.io/weka-wiki/use_weka_in_your_java_code/

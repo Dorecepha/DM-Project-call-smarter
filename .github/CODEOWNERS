@@ -1,0 +1,14 @@
+# Owners are requested as reviewers automatically. Reviewer for each area: see README.
+# TODO(Tin): replace @LEADER (Tin), @PEER_A (Nhi), @PEER_B (Nhu) with real GitHub usernames.
+# Later lines override earlier ones.
+*                                    @LEADER
+/code/pom.xml                        @LEADER
+/code/src/**/Main.java               @LEADER
+/code/src/**/data/                   @PEER_A
+/eda/                                @PEER_A
+/docs/decisions.md                   @PEER_A
+/docs/data-contract.md               @PEER_A
+/code/src/**/eval/                   @PEER_B
+/code/src/**/model/ModelFactory.java @PEER_B
+/report/chapters/preprocessing.tex   @PEER_A
+/report/chapters/evaluation.tex      @PEER_B
