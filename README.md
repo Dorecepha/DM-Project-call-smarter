@@ -63,7 +63,9 @@ call-smarter/
 │       ├── model/         ModelName, ModelFactory (Steps 2–3), ModelIO
 │       └── eval/          Evaluator (Step 4), BusinessEval, DriftExperiment
 ├── eda/                   Jupyter exploration + report charts (Python, not graded code)
-├── docs/                  data-contract.md, decisions.md (Step 1 log), meetings.md
+├── docs/                  plan.md (tasks), decisions.md, data-contract.md, screening.md, meetings.md
+├── spikes/                throwaway Weka API examples (not graded, not in the zip)
+├── slides/                presentation decks (LaTeX Beamer)
 ├── report/                LaTeX report (main.tex, one chapter per owner)
 └── scripts/               make_submission.sh / .bat → dist/<IDs_Names>.zip
 ```
@@ -115,6 +117,9 @@ Every `TODO` in the code carries its owner, e.g. `// TODO(Nhi): ...`. Find yours
 | — | Oct 26 – Nov 1 | Midterm week, no project work |
 | **M3** | Nov 8 | Report draft |
 | **M4** | Nov 15 | Done (submission zip on Blackboard) |
+
+**Who does what, task by task (M2–M4): [`docs/plan.md`](docs/plan.md).** Step 1 decisions: `docs/decisions.md` ·
+classifier screening: `docs/screening.md` · meeting log: `docs/meetings.md`.
 
 ## Submission
 
