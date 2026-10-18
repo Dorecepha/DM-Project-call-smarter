@@ -1,0 +1,1077 @@
+% M1 kick-off deck — Call Smarter (Data Mining programming project)
+% Audience: teammates who are CS students and new to data mining. Every term is explained before it is used.
+% Build:  pdflatex m1_kickoff.tex  (run twice)        → slides only
+%         pdflatex m1_kickoff_notes.tex (run twice)  → slides + speaker notes side by side
+% Figures: from the repo root, python slides/m1-kickoff/make_figures.py  (writes figures/*.pdf; f14 needs scikit-learn)
+% Sources: docs/decisions.md, docs/data-contract.md, docs/m1-briefing.md, eda/02_m1_analysis.ipynb,
+%          eda/m1_weka_check.csv, eda/m1_j48_seeds.csv, eda/m1_infogain.csv, feasibility/results.txt
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme[progressbar=frametitle,numbering=fraction,sectionpage=progressbar]{metropolis}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[sfdefault]{FiraSans}   % same face as the figures; delete this line if FiraSans is missing
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{colortbl}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\graphicspath{{figures/}{../../report/figures/}}
+
+\ifdefined\shownotes
+  \usepackage{pgfpages}
+  \setbeameroption{show notes on second screen=right}
+\fi
+
+% ── Colours (same as the figures and the M1 explainer page) ─────────────────
+\definecolor{ink}{HTML}{15202B}
+\definecolor{muted}{HTML}{56636F}
+\definecolor{teal}{HTML}{008A72}
+\definecolor{amber}{HTML}{C8680A}
+\definecolor{grey}{HTML}{9AA5B2}
+\definecolor{leak}{HTML}{B3261E}
+\definecolor{sunk}{HTML}{E9EDF2}
+\definecolor{rule}{HTML}{D5DCE4}
+\definecolor{okgreen}{HTML}{1E7B3A}
+\colorlet{tealsoft}{teal!14}
+\colorlet{ambersoft}{amber!14}
+\colorlet{leaksoft}{leak!10}
+
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{frametitle}{bg=ink,fg=white}
+\setbeamercolor{progress bar}{fg=teal,bg=rule}
+\setbeamercolor{alerted text}{fg=amber}
+\setbeamercolor{example text}{fg=teal}
+\setbeamercolor{title separator}{fg=teal}
+\setbeamercolor{footline}{fg=muted}
+\setbeamerfont{frametitle}{size=\large}
+\setbeamertemplate{itemize item}{\color{teal}\raisebox{.15ex}{\scriptsize$\blacksquare$}}
+\setbeamertemplate{itemize subitem}{\color{muted}--}
+
+% ── Small helpers ──────────────────────────────────────────────────────────
+\newcommand{\chip}[2]{\tikz[baseline=(c.base)]\node(c)[draw=#1,text=#1,rounded corners=3pt,inner sep=1.6pt,
+  font=\tiny\ttfamily\bfseries]{#2};}
+\newcommand{\decided}{\chip{okgreen}{DECIDED}}
+\newcommand{\proposed}{\chip{amber}{PROPOSED}}
+\newcommand{\dnum}[1]{\chip{muted}{#1}}
+% Decision strip: number, status, the decision, and why in plain words
+\newcommand{\decision}[4]{\par\smallskip\noindent\colorbox{sunk}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+  \small\dnum{#1}\,#2\enspace\textbf{#3}\\[1pt]{\footnotesize\textcolor{teal}{\textbf{Why:}} #4}}}\par}
+% "New word" box for a concept introduced on this slide
+\newcommand{\newterm}[2]{\par\smallskip\noindent\colorbox{tealsoft}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+  \footnotesize\textcolor{teal}{\textbf{New word · #1}}\enspace #2}}\par}
+\newcommand{\col}[1]{\texttt{\small #1}}
+\newcommand{\yes}[1]{\textcolor{teal}{\textbf{#1}}}
+\newcommand{\hl}[1]{\textcolor{amber}{\textbf{#1}}}
+
+\title{Call Smarter: M1 kick-off}
+\subtitle{What the data says, and twelve decisions to agree}
+\author{Lê Thái Minh Tín (leader) \quad with Nhi and Nhu}
+\institute{Data Mining programming project \textperiodcentered{} International University, VNU-HCM}
+\date{\today}
+\titlegraphic{\hfill\includegraphics[height=1.3cm]{iu_logo}}
+
+\begin{document}
+
+% ════════════════════════════════════════════════════════════════════════
+\maketitle
+\note{
+\textbf{Goal of this meeting:} you both understand \emph{why} each Step 1 decision was made, well enough to defend it at the final presentation. Then we agree rows \#2--\#12 of \texttt{decisions.md}, agree the cleaned schema, and split M2.
+
+The deck assumes no data-mining background. The first section is a crash course; every later word was introduced there or gets a ``New word'' box.
+}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{Today}
+\begin{columns}[T,onlytextwidth]
+\column{.52\textwidth}
+\textbf{Our question for the whole project}\\[2pt]
+{\small Right before each call, will this client subscribe to a term deposit (a fixed-term savings account)? Then rank clients so the bank calls the most promising first.}
+
+\medskip
+\textbf{M1 (this week) = decide with evidence.}\\[2pt]
+{\small\color{muted}I explored the data in Python and ran checks in Weka. No graded code yet.}
+
+\medskip
+\textbf{M2 (next week) = implement in Java + Weka.}\\[2pt]
+{\small\color{muted}The decisions we agree today become code.}
+\column{.42\textwidth}
+\begin{enumerate}\small
+  \item Crash course: data mining in 8 slides
+  \item What the data says, \S1--\S10
+  \item Twelve decisions: agree, change or reject
+  \item Agree the cleaned file format
+  \item Split the M2 work
+\end{enumerate}
+\medskip
+{\small\color{muted}Stop me any time. At the final presentation, each of us must be able to explain Step 1.}
+\end{columns}
+\note{
+Say: ``I did the analysis with Claude this week. Today I'll teach you what I learned, and then \emph{you} decide with me. Nothing is final until we agree.''
+
+A term deposit = the client locks money in the bank for a fixed time for a better interest rate. The bank phones clients to sell it.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{How to read the decision slides}
+\small Every decision slide follows the same five steps:
+\medskip
+
+\begin{center}
+\begin{tikzpicture}[s/.style={draw=rule,fill=white,rounded corners=3pt,text width=2.2cm,align=center,minimum height=1.1cm,font=\small},
+  ar/.style={-{Stealth[length=4pt]},muted,thick}]
+\node[s] (a) {\textbf{Problem}\\{\scriptsize\color{muted}what's odd in the data}};
+\node[s,right=.35cm of a] (b) {\textbf{Options}\\{\scriptsize\color{muted}what we could do}};
+\node[s,right=.35cm of b] (c) {\textbf{Evidence}\\{\scriptsize\color{muted}numbers, charts}};
+\node[s,right=.35cm of c,draw=teal,fill=tealsoft] (d) {\textbf{Choice}\\{\scriptsize\color{muted}the proposal}};
+\node[s,right=.35cm of d] (e) {\textbf{Why}\\{\scriptsize\color{muted}in plain words}};
+\draw[ar] (a)--(b); \draw[ar] (b)--(c); \draw[ar] (c)--(d); \draw[ar] (d)--(e);
+\end{tikzpicture}
+\end{center}
+
+\medskip
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\small\textbf{Labels}\\[3pt]
+\decided\ agreed already\qquad \proposed\ we decide today\\[4pt]
+\newterm{example}{a short definition appears in a box like this the first time a term is used.}
+\column{.48\textwidth}
+\small\textbf{Colours in every chart}\\[3pt]
+\textcolor{teal}{\rule{8pt}{8pt}} subscribers, or the proposed option\\
+\textcolor{amber}{\rule{8pt}{8pt}} look here: unusual values, recent rows\\
+\textcolor{leak}{\rule{8pt}{8pt}} leakage (cheating), see slide ``Leakage''\\
+\textcolor{grey}{\rule{8pt}{8pt}} comparison / baseline\\
+\end{columns}
+\note{
+The point of this slide: they should never have to guess what a chip or a colour means.
+
+The glossary is the last slide; keep it open if you like.
+}
+\end{frame}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{Crash course: data mining in 8 slides}
+
+\begin{frame}{1 \textperiodcentered{} What we are building}
+\small The bank gave us a table: one row per phone call, the client's details, and whether they said yes.
+\medskip
+
+\centering\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}rlllllrl>{\columncolor{tealsoft}}l@{}}
+\toprule
+age & job & marital & default & contact & month & campaign & poutcome & \textbf{y}\\\midrule
+56 & housemaid & married & no & telephone & may & 1 & nonexistent & no\\
+57 & services & married & unknown & telephone & may & 1 & nonexistent & no\\
+50 & management & married & unknown & cellular & aug & 4 & nonexistent & \textbf{yes}\\
+30 & admin. & single & no & cellular & sep & 3 & success & \textbf{yes}\\
+74 & retired & married & no & cellular & nov & 3 & failure & no\\
+\multicolumn{9}{c}{\color{muted}\dots\ 41,188 rows, 20 input columns (8 shown)}\\\bottomrule
+\end{tabular}
+
+\medskip\raggedright\small
+\textbf{Classification} = learn a function \alert{\texttt{predict(row) $\rightarrow$ yes / no}} from rows where we already know \col{y}, then use it on new clients where we don't.
+\newterm{classifier / model}{the learned function. Like a spam filter: trained on emails already marked spam or not, then used on new emails.}
+\note{
+These are real rows from the file. The highlighted column \texttt{y} is the answer we want to predict.
+
+Make the CS link explicit: we don't write the rules by hand; an algorithm writes them by looking at examples. Our job in Step 1 is to make sure the examples are clean and honest.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{2 \textperiodcentered{} Words we will use}
+\begin{columns}[T,onlytextwidth]
+\column{.55\textwidth}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}P{2.3cm}P{4.6cm}@{}}
+\toprule
+Word & Meaning (CS analogy)\\\midrule
+\textbf{instance} & one row = one call (an object)\\
+\textbf{attribute} & one column, also called a feature (a field)\\
+\textbf{class / label} & the column we predict: \col{y}\\
+\textbf{nominal} & a category: \col{job}, \col{contact} (an \texttt{enum})\\
+\textbf{numeric} & a number: \col{age}, \col{campaign} (a \texttt{double})\\
+\textbf{yes-rate} & share of rows with \col{y = yes}; 11.27\% overall\\\bottomrule
+\end{tabular}
+\column{.41\textwidth}
+\small\textbf{ARFF}: Weka's file format. A typed header, then the rows.
+\begin{block}{}
+\scriptsize\ttfamily
+@relation bank\\[2pt]
+@attribute age numeric\\
+@attribute job \{admin.,blue-collar,...\}\\
+@attribute pdays numeric\\
+...\\
+@attribute y \{no,yes\}\\[2pt]
+@data\\
+56,housemaid,...,999,...,no\\
+30,admin.,...,?,...,yes
+\end{block}
+{\scriptsize\color{muted}\texttt{?} means ``missing value''. We'll use it in \S4.}
+\end{columns}
+\note{
+Weka = a Java machine-learning library from the University of Waikato. It has a GUI (Explorer) and an API we call from our own code. The assignment requires the API and ARFF files.
+
+The nominal header lists every allowed value, like an enum declaration. That's why both train and test files must share one header (\S10).
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{3 \textperiodcentered{} A model is nested if-else, learned from data}
+\small A \textbf{decision tree} (Weka's \textbf{J48}) is literally if-else. These two splits and their numbers are real:
+\medskip
+
+\centering\includegraphics[scale=.88]{f13_tree}
+
+\raggedright\small
+The algorithm picks the question that best separates yes from no, splits, and repeats. A new client walks down the tree; the leaf's yes-rate becomes its \textbf{score}.
+\newterm{score}{the model's estimate of how likely yes is (0 to 1). We sort clients by score to build the call list.}
+\note{
+Read one path out loud: ``If national employment is low AND the client said yes in the last campaign, 72\% subscribe.'' Then: ``Employment low means 2009--2010, after the crisis. Keep that in mind for \S8.''
+
+J48 grows a much bigger tree than this. How big is a setting we tune; next-but-one slide shows why bigger isn't better.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{4 \textperiodcentered{} The four models in our results}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}l L L@{}}
+\toprule
+Model & How it decides & Think of it as\\\midrule
+\textbf{ZeroR} & ignores every column; always answers the most common class (``no'') & \texttt{return "no";} the baseline every model must beat\\
+\textbf{J48} & the decision tree from the previous slide & nested if-else\\
+\textbf{Naive Bayes} & looks at each column separately (``retired $\Rightarrow$ more likely yes''), then multiplies the evidence, assuming columns are independent & a vote where each column gives its own odds\\
+\textbf{Logistic regression} & a weighted sum of the columns, squashed to a 0--1 score & a scoring formula with learned weights\\\bottomrule
+\end{tabularx}
+
+\smallskip
+{\small J48 is our Step 2 model. The others are for comparison; Step 3 adds a second model.}
+\note{
+No formulas needed today. What matters later:
+\begin{itemize}
+\item Naive Bayes counts every column as separate evidence, so two copies of the same information get counted twice (\S7).
+\item Logistic uses numbers in a sum, so a fake value like 999 distorts it (\S4). Trees only compare ``$\le$ threshold'', so they don't care.
+\end{itemize}
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{5 \textperiodcentered{} Never grade a model on rows it has seen}
+\begin{columns}[c,onlytextwidth]
+\column{.55\textwidth}
+\centering\includegraphics{f14_overfit}
+\column{.42\textwidth}
+\small
+\begin{itemize}
+  \item \textbf{Training set}: rows the model learns from.
+  \item \textbf{Test set}: rows hidden until the end, used only to score it.
+  \item A huge tree (1 row per leaf) scores a perfect \textbf{1.00} on training rows but \hl{0.63} on unseen ones: it memorised.
+\end{itemize}
+\medskip
+{\footnotesize Like testing code only with the inputs you debugged it on.}
+\end{columns}
+\newterm{overfitting}{learning the noise of the training rows instead of patterns that hold for new rows. The score on unseen rows is the only honest one.}
+\note{
+The y-axis is ROC-AUC, a score from 0.5 (useless) to 1 (perfect). We define it properly in \S1; for now ``higher is better''.
+
+Real data: scikit-learn tree on our rows without \texttt{duration}, 80/20 split. Best unseen score is around 0.80 with about 200 rows per leaf. That's why Nhu will tune J48's minimum leaf size (\texttt{-M}) in Step 2.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{6 \textperiodcentered{} 10-fold cross-validation (the rubric asks for it)}
+\begin{columns}[c,onlytextwidth]
+\column{.42\textwidth}
+\centering\includegraphics{f15_cv}
+\column{.55\textwidth}
+\small
+One train/test split can be lucky or unlucky. So:
+\begin{enumerate}
+  \item Cut the data into 10 equal parts.
+  \item Train on 9, test on the 1 left out.
+  \item Repeat 10 times, so every row is tested once.
+  \item Report the average.
+\end{enumerate}
+\newterm{stratified}{each part keeps the same 11.27\% yes, so no part is accidentally all no.}
+\newterm{seed}{the random seed for the shuffle (same as \texttt{new Random(1)}). Same seed $\Rightarrow$ same parts $\Rightarrow$ same results.}
+\end{columns}
+\note{
+CS analogy: running a benchmark 10 times on different inputs instead of once.
+
+Later (\S4) we rerun the whole 10-fold CV with 5 different seeds to see how much results move by luck alone.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{7 \textperiodcentered{} Leakage: the \#1 way to fool yourself}
+\small\textbf{Leakage} = the model gets information during training that it won't have when used for real. Scores look great in testing and collapse in real life. Like seeing the exam answers while studying.
+
+\medskip
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{Kind 1: a column contains the answer}
+\small A value that is only known \emph{after} the outcome.\\
+Test question for every column:\\
+\alert{``Right before the call, would the bank know this?''}\\[2pt]
+{\footnotesize\color{muted}Our case: \col{duration} (\S2).}
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Kind 2: a step peeks at the test rows}
+\small A preparation step that uses statistics of \emph{all} rows (e.g.\ the average) before the split. The test rows then shaped the training data.\\[2pt]
+{\footnotesize\color{muted}Our rule for avoiding it: next slide.}
+\end{block}
+\end{columns}
+\note{
+Kind 1 is obvious once you see it. Kind 2 is sneaky: it gives small, believable improvements, so it's easy to miss.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{8 \textperiodcentered{} Fixed rules vs learned steps (think \texttt{map} vs \texttt{reduce})}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{tikzpicture}
+\node[draw=teal,very thick,rounded corners=4pt,text width=.92\linewidth,inner sep=6pt,align=left] {%
+\textbf{Fixed rule} = \texttt{map(row $\rightarrow$ row)}\\[1pt]
+{\scriptsize\color{muted}needs only the row itself}\\[3pt]
+\footnotesize$\bullet$ drop a column\\ $\bullet$ replace the code 999 with ``missing''\\ $\bullet$ remove exact duplicate rows\\[3pt]
+\textbf{Where:} our \texttt{Preprocessor}, \textbf{before} the split};
+\end{tikzpicture}
+\column{.48\textwidth}
+\begin{tikzpicture}
+\node[draw=amber,very thick,dashed,rounded corners=4pt,text width=.92\linewidth,inner sep=6pt,align=left] {%
+\textbf{Learned step} = needs a \texttt{reduce} over many rows\\[1pt]
+{\scriptsize\color{muted}computes a statistic first}\\[3pt]
+\footnotesize$\bullet$ \textbf{impute}: fill gaps with the most common value\\
+$\bullet$ \textbf{normalise}: rescale with the min and max\\
+$\bullet$ \textbf{attribute selection}: keep the best columns\\
+$\bullet$ \textbf{rebalance}: copy rare yes rows\\[3pt]
+\textbf{Where:} inside each fold, \textbf{training rows only}};
+\end{tikzpicture}
+\end{columns}
+
+\medskip
+\centering\small Test: \alert{\textbf{``Could I apply this to one row without seeing the rest of the file?''}}\\
+{\color{muted}Yes $\rightarrow$ \texttt{Preprocessor}.\quad No $\rightarrow$ Weka's \texttt{FilteredClassifier}, which re-learns it inside every fold.}
+\note{
+This is the most important slide for M2 coding. Every time someone wants to add a cleaning step, ask the test question.
+
+Example: ``fill unknown with the most common job'' needs a count over all rows $\Rightarrow$ learned step $\Rightarrow$ inside the fold. ``Drop duration'' needs nothing $\Rightarrow$ fixed rule.
+
+Duplicate removal compares rows with each other, but it doesn't compute a statistic that a model would learn from; it's a fixed data-quality rule, and it must run before the split so no copy lands on both sides.
+}
+\end{frame}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{What the data says}
+
+\begin{frame}{The data at a glance}
+\begin{columns}[c,onlytextwidth]
+\column{.6\textwidth}
+\begin{itemize}\small
+  \item \textbf{41,188 phone calls} by a Portuguese bank, May 2008 -- Nov 2010, rows in date order
+  \item \textbf{20 inputs} in four groups
+  \begin{itemize}\footnotesize
+    \item client: \col{age job marital education default housing loan}
+    \item this call: \col{contact month day\_of\_week duration}
+    \item history: \col{campaign pdays previous poutcome}
+    \item economy: 5 national indicators (\col{euribor3m}, \dots)
+  \end{itemize}
+  \item \textbf{Class} \col{y}: did the client subscribe?
+\end{itemize}
+\column{.36\textwidth}
+\centering
+\includegraphics[width=.62\linewidth]{f01_waffle}\\[4pt]
+{\Huge\bfseries\color{teal}11.27\%}\\[2pt]
+{\small said yes: 4,640 of 41,188}\\[2pt]
+{\scriptsize\color{muted}about 1 in 9}
+\end{columns}
+\note{
+\texttt{default} = has the client failed to repay credit? \texttt{campaign} = how many times we called them in this campaign. \texttt{pdays}/\texttt{previous}/\texttt{poutcome} = contacts and result of an \emph{earlier} campaign. \texttt{euribor3m} = the European interbank interest rate.
+
+Keep 11.27\% in mind: almost every number today is compared to it.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{M1 in one picture: ten questions in a fixed order}
+\centering
+\begin{tikzpicture}[
+  st/.style={draw=rule,fill=white,rounded corners=3pt,text width=2.4cm,minimum height=1.2cm,align=center,
+             font=\scriptsize,inner sep=2pt,execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  outs/.style={st,fill=tealsoft,draw=teal},
+  ar/.style={-{Stealth[length=4pt]},muted,thick}]
+\foreach \i/\t/\q in {
+  1/{\textbf{\S1 Scoring}}/{good vs useless model?},
+  2/{\textbf{\S2 Leakage}}/{known before the call?},
+  3/{\textbf{\S3 ``unknown''}}/{delete, fill, keep?},
+  4/{\textbf{\S4 pdays}}/{what is 999?},
+  5/{\textbf{\S5 Duplicates}}/{true copies? order?}}
+  {\node[st] (a\i) at ({(\i-1)*2.78},0) {\t\\[1pt]{\color{muted}\q}};}
+\foreach \i/\t/\q in {
+  6/{\textbf{\S6 Outliers}}/{errors or rare clients?},
+  7/{\textbf{\S7 Redundancy}}/{repeated columns?},
+  8/{\textbf{\S8 Drift \& split}}/{random or by date?},
+  9/{\textbf{\S9 Weka check}}/{did a rule change scores?}}
+  {\node[st] (a\i) at ({(\i-6)*2.78},-1.85) {\t\\[1pt]{\color{muted}\q}};}
+\node[outs] (a10) at ({4*2.78},-1.85) {\textbf{\S10 Handoff}\\[1pt]{\color{muted}cleaned file format}};
+\foreach \i [evaluate=\i as \j using int(\i+1)] in {1,2,3,4,6,7,8,9} {\draw[ar] (a\i) -- (a\j);}
+\draw[ar,rounded corners=3pt] (a5.south) -- ++(0,-.32) -| (a6.north);
+\node[draw=grey,thick,fill=white,rounded corners=2pt,font=\scriptsize,text width=5.4cm,anchor=north west,inner sep=4pt]
+  at ($(a6.south west)+(0,-.35)$) {\textbf{Python (exploration only)}: pandas + charts produce the \emph{evidence}.};
+\node[draw=teal,thick,fill=white,rounded corners=2pt,font=\scriptsize,text width=5.4cm,anchor=north east,inner sep=4pt]
+  at ($(a10.south east)+(0,-.35)$) {\textbf{Java + Weka (graded, M2)}: \texttt{Preprocessor} writes \texttt{train.arff} / \texttt{test.arff}.};
+\end{tikzpicture}
+\note{
+The order matters. We can't judge a cleaning rule until we know how to score models (\S1). We can't remove duplicates safely until we know which column we drop (\S2 before \S5).
+
+The instructor allowed Python \emph{only} for exploration. Section numbers match the notebook \texttt{eda/02\_m1\_analysis.ipynb}.
+}
+\end{frame}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{\S1 How we score a model}
+
+\begin{frame}{Accuracy lies on this dataset}
+\begin{columns}[T,onlytextwidth]
+\column{.45\textwidth}
+\small\textbf{ZeroR} (always ``no'') scores \hl{88.73\% accuracy}\\and finds \hl{0} subscribers.
+
+\medskip
+A model that flags 5,000 clients to call:\\[4pt]
+\renewcommand{\arraystretch}{1.45}
+\footnotesize
+\begin{tabular}{r|c|c}
+ & \textbf{we call} & \textbf{we skip} \\\hline
+\textbf{would say yes} & \cellcolor{tealsoft}\shortstack{TP 2,000\\[-1pt]\scriptsize found}& \cellcolor{ambersoft}\shortstack{FN 2,640\\[-1pt]\scriptsize missed customer} \\\hline
+\textbf{would say no}  & \cellcolor{ambersoft}\shortstack{FP 3,000\\[-1pt]\scriptsize wasted call} & \cellcolor{sunk}\shortstack{TN 33,548\\[-1pt]\scriptsize rightly skipped} \\
+\end{tabular}
+\newterm{confusion matrix}{counts of the 4 outcomes. T/F = right/wrong, P/N = predicted yes/no.}
+\column{.52\textwidth}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}P{1.55cm}P{3.6cm}r@{}}
+\toprule
+\textbf{Precision} & of the people we call, how many say yes? {\scriptsize 2,000 / 5,000} & \yes{40.0\%} \\[2pt]
+\textbf{Recall} & of everyone who would say yes, how many do we reach? {\scriptsize 2,000 / \textbf{4,640}} & \yes{43.1\%} \\[2pt]
+\textbf{F1} & one number balancing the two & \yes{0.415} \\[2pt]
+\textbf{Accuracy} & share of all rows right & \hl{86.3\%} \\
+\bottomrule
+\end{tabular}
+
+\medskip
+Less accurate than ZeroR, yet it finds 2,000 subscribers. \textbf{On rare classes, accuracy ranks models backwards.}
+\end{columns}
+\note{
+Why accuracy fails: 89\% of rows are ``no'', so ``always no'' is right 89\% of the time without learning anything.
+
+Self-check: on this dataset the recall denominator is \emph{always} 4,640 (all real subscribers), whatever the model does. Common slip: dividing by FP+FN.
+
+F1 = 2PR/(P+R), the harmonic mean: it's low if either precision or recall is low.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{Scores and thresholds}
+\small The model gives each client a \textbf{score}. A \textbf{threshold} decides who we call. Seven toy clients, three real subscribers (\textcolor{teal}{$\bullet$} subscriber, $\circ$ non-subscriber):
+
+\medskip
+\centering\includegraphics[scale=.88]{f02_thresholds}
+
+\raggedright\small
+Low threshold: find everyone, waste calls. High threshold: waste nothing, miss people.
+Precision and recall trade against each other; which threshold is ``best'' depends on what a wasted call and a missed customer cost.
+\note{
+Point at the shaded area: those are the clients we'd call.
+
+Lead-in: ``So one threshold hides how good the \emph{ordering} is. We want a score of the ordering itself. That's ROC-AUC.''
+
+Step 3 picks the threshold using costs (cost-sensitive learning).
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{ROC-AUC: how good is the ordering?}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\small Take a random subscriber and a random non-subscriber. How often does the model score the subscriber higher?
+
+\medskip
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{c|cccc|c}
+ & \multicolumn{4}{c|}{\scriptsize non-subscriber score} & \\
+\scriptsize subscriber & 0.8 & 0.4 & 0.2 & 0.1 & wins\\\hline
+0.9 & \cellcolor{tealsoft}\yes{$\checkmark$} & \cellcolor{tealsoft}\yes{$\checkmark$} & \cellcolor{tealsoft}\yes{$\checkmark$} & \cellcolor{tealsoft}\yes{$\checkmark$} & 4\\
+0.6 & \cellcolor{ambersoft}$\times$ & \cellcolor{tealsoft}\yes{$\checkmark$} & \cellcolor{tealsoft}\yes{$\checkmark$} & \cellcolor{tealsoft}\yes{$\checkmark$} & 3\\
+0.3 & \cellcolor{ambersoft}$\times$ & \cellcolor{ambersoft}$\times$ & \cellcolor{tealsoft}\yes{$\checkmark$} & \cellcolor{tealsoft}\yes{$\checkmark$} & 2\\
+\end{tabular}
+
+\smallskip
+\textbf{AUC = 9 / 12 = 0.75}\quad{\color{muted}0.5 = coin flip, 1 = perfect}
+\column{.48\textwidth}
+\small No threshold needed, which suits a call list sorted by score.
+
+\medskip
+\textbf{PR-AUC}: same idea but judged only on the yes class, so harder to look good. Its coin-flip level is 0.113, not 0.5.
+
+\medskip
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Weka, 10-fold CV & ROC-AUC & PR-AUC\\\midrule
+ZeroR & 0.500 & 0.113\\
+J48 & 0.731 & 0.378\\
+Logistic & 0.791 & 0.450\\\bottomrule
+\end{tabular}
+\end{columns}
+\decision{Decision 0}{\proposed}{Judge models by ROC-AUC, PR-AUC and precision / recall / F1 of yes.}{our goal is a ranked call list, and these measure finding subscribers. Accuracy only appears next to ZeroR's 88.7\%.}
+\note{
+ZeroR gives everyone the same score, so every pair is a tie: exactly 0.5.
+
+Table: proposed cleaned data (variant D in \S9), seed 1.
+}
+\end{frame}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{\S2 Leakage audit}
+
+\begin{frame}{One column is cheating: \texttt{duration}}
+\small Asked of all 21 columns: \alert{\textbf{right before the call, would the bank know this?}} Only \col{duration} (call length, seconds) fails.
+
+\medskip
+\centering\includegraphics[scale=.8]{f03_duration}
+\decision{\#1}{\decided}{Drop \col{duration}; keep it only for a leakage demo in the report.}{a yes makes the call long (paperwork). Using call length means predicting the answer from the answer, and we can't know it before dialling.}
+\note{
+Left: calls under a minute almost never end in yes; long calls often do. Right: adding \texttt{duration} jumps the score from 0.78 to 0.94. It looks like a better model but is useless before the call.
+
+The dataset's own documentation says to discard it. Median call: 164 s for no, 449 s for yes.
+}
+\end{frame}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{\S3--\S4 Strange values}
+
+\begin{frame}{``unknown'' is information, not noise}
+\begin{columns}[T,onlytextwidth]
+\column{.56\textwidth}
+\centering\includegraphics[scale=.88]{f04_unknown}
+\column{.41\textwidth}
+\small No blank cells: gaps are written as \col{unknown}. Lecture 3 gives three options:
+
+\medskip
+\textcolor{leak}{\textbf{Delete those rows}}: loses 10,700 rows (26\%).
+
+\smallskip
+\textcolor{leak}{\textbf{Fill with the mode}}{\scriptsize\ (most common value)}: turns \col{default} unknown into ``no''.
+
+\smallskip
+\yes{Keep ``unknown'' as a category}: no code needed.
+\end{columns}
+\decision{\#2}{\proposed}{Keep \col{unknown} as its own category in every column.}{the unknown group behaves differently (5.2\% vs 12.9\% yes for \col{default}). Deleting removes a different kind of client; filling erases that difference.}
+\note{
+How to read the chart: if ``unknown'' were random noise, both bars would sit near the dashed 11.3\% line. For \texttt{default} they are far apart.
+
+Why deletion biases: like a survey that throws away everyone who skipped a question. The people left (12.7\% yes) are no longer typical of all clients (deleted rows: 7.3\% yes).
+
+Filling with the mode is also a \emph{learned} step (it counts over all rows), so it couldn't go in Preprocessor anyway.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{Should \texttt{default} be dropped?}
+\begin{columns}[c,onlytextwidth]
+\column{.42\textwidth}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\col{default} & calls & yes-rate\\\midrule
+no & 32,588 & 12.9\%\\
+unknown & 8,597 & \hl{5.2\%}\\
+yes & 3 & 0.0\%\\\bottomrule
+\end{tabular}
+\column{.54\textwidth}
+\small
+\begin{itemize}
+  \item The value \col{yes} is useless: only 3 rows.
+  \item But the column really splits clients into \textbf{no vs unknown}, and that split is strong.
+  \item Weka ranks it \textbf{12th of 19} useful columns, above \col{campaign} and \col{education} (ranking explained in \S7).
+\end{itemize}
+\end{columns}
+\decision{\#3}{\proposed}{Keep \col{default} unchanged.}{one useless value doesn't make a column useless. ``Status unknown'' clients subscribe at less than half the rate.}
+\note{
+The worksheet hinted at dropping it because of the 3 yes rows. The evidence says keep.
+
+J48 will never build a branch for 3 rows, so they cause no harm.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{\texttt{pdays = 999} is a code, not a number}
+\begin{columns}[T,onlytextwidth]
+\column{.42\textwidth}
+\small \col{pdays} = days since the client was contacted in an \emph{earlier} campaign. Real values 0--27, but \textbf{96.3\%} of rows say 999.
+
+\medskip
+\textbf{Toy example}: mean of 3, 6, 999 = \hl{336} days.\\
+On our data: \hl{962.5} with 999 vs \yes{6.0} without.
+
+\medskip
+\footnotesize Trees only ask ``is \col{pdays} $\le$ 27?'', so they cope. Naive Bayes and Logistic use the value itself, so 999 misleads them.
+\column{.54\textwidth}
+\small Docs say: 999 = ``never contacted''. Check with \col{previous} (earlier contacts) and \col{poutcome} (earlier result):
+
+\smallskip
+\footnotesize
+\begin{tabular}{@{}llr@{}}
+\toprule
+group & \col{poutcome} & rows\\\midrule
+never contacted (\col{previous = 0}) & nonexistent & 35,563\\
+\rowcolor{leaksoft} contacted, but \col{pdays = 999} & failure & \textbf{4,110}\\
+contacted, day count recorded & failure & 142\\
+contacted, day count recorded & success & 1,373\\\bottomrule
+\end{tabular}
+
+\smallskip
+\small 4,110 ``never contacted'' clients \textbf{were} contacted. So 999 really means \alert{``no day count recorded''}: missing data in disguise.
+\end{columns}
+\decision{\#5}{\proposed}{No new ``contacted before'' column.}{\col{poutcome} already says it: ``nonexistent'' matches \col{previous = 0} on all 41,188 rows.}
+\note{
+CS analogy: 999 is a sentinel value, like returning -1 for ``not found''. Averaging sentinels with real values gives nonsense.
+
+Good creativity point for the report: we showed with evidence that the dataset documentation is wrong.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{Three ways to fix 999, tested in real Weka}
+\small Each dot = J48 scored with a full 10-fold CV, using a different seed. The spread in a row is luck.
+
+\medskip
+\centering\includegraphics[scale=.88]{f05_seeds}
+
+\raggedright\small
+Like timing a program 5 times: only trust a speed-up bigger than the jitter. \yes{999 $\rightarrow$ missing}: worst run 0.729 beats the raw data's best 0.711. Binning is inside the jitter.
+\decision{\#4}{\proposed}{Replace 999 with missing \col{?}; keep \col{pdays} numeric 0--27.}{it is honest (the value really is unknown) and J48 improves on every seed. Marking ``?'' is a fixed rule; Weka handles ``?'' itself.}
+\note{
+Marking vs imputing: writing ``?'' instead of 999 needs only that row (fixed rule, safe before the split). \emph{Filling} the ``?'' with a number would be imputation, a learned step; Weka's Logistic does that itself inside each fold.
+
+Why no duplicate column: Naive Bayes would count the same evidence twice.
+
+Lesson: the first idea was bins (none / 0--6 / 7+). It sounded clever and did nothing. Test the options.
+}
+\end{frame}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{\S5--\S6 Duplicate rows and outliers}
+
+\begin{frame}{Duplicates: the order of the rules changes the answer}
+\small If the same row is in both train and test, the model is tested on a row it memorised.
+
+\medskip
+\begin{tikzpicture}[
+  n/.style={draw=rule,fill=white,rounded corners=3pt,font=\scriptsize,align=center,minimum height=.95cm,text width=3.1cm},
+  good/.style={n,draw=teal,fill=tealsoft}, bad/.style={n,draw=leak,fill=leaksoft},
+  ar/.style={-{Stealth[length=4pt]},muted,thick}]
+\node[font=\scriptsize\bfseries,text=teal,anchor=west] at (-.2,.8) {PROPOSED ORDER};
+\node[n] (g1) at (1.4,0) {raw file\\\textbf{41,188 rows $\times$ 21 columns}};
+\node[good,right=.55cm of g1] (g2) {remove exact duplicates\\(all 21 columns): \textbf{$-$12}};
+\node[n,right=.55cm of g2] (g3) {drop \texttt{duration}\\\textbf{41,176 $\times$ 20}};
+\draw[ar] (g1)--(g2); \draw[ar] (g2)--(g3);
+\node[font=\scriptsize\bfseries,text=leak,anchor=west] at (-.2,-.95) {THE TRAP};
+\node[n] (b1) at (1.4,-1.75) {raw file\\\textbf{41,188 $\times$ 21}};
+\node[n,right=.55cm of b1] (b2) {drop \texttt{duration} first\\\textbf{41,188 $\times$ 20}};
+\node[bad,right=.55cm of b2] (b3) {1,784 rows now look\\duplicated: \textbf{deletes real calls}};
+\draw[ar] (b1)--(b2); \draw[ar] (b2)--(b3);
+\end{tikzpicture}
+
+\medskip
+\small Two \emph{different} calls to similar clients can differ only in call length. Remove \col{duration} first and they look identical.
+\decision{\#6 \#11}{\proposed}{Remove the 12 exact duplicates first, then drop \col{duration}.}{12 rows (0.03\%) are true copies and can't help; the other 1,784 are real calls we must keep.}
+\note{
+The 12 true copies match on everything, even call length in seconds (e.g.\ rows 1265/1266).
+
+A built-in limit: without \texttt{duration}, 237 identical-looking inputs appear with \emph{both} answers. No model can be 100\% right on them. Mention it in the report.
+
+Scores don't change (J48 0.698 $\rightarrow$ 0.705, inside the seed jitter). It's for correctness.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{Reading a box plot (Lecture 2): \texttt{age}}
+\small Sort all ages. \textbf{Q1} = value 25\% of the way up, \textbf{Q3} = 75\%. The middle half of clients sits in the box.
+
+\medskip
+\centering\includegraphics{f16_box}
+
+\raggedright\small
+\textbf{IQR} (interquartile range) = Q3 $-$ Q1 = 15 years. The \textbf{1.5 $\times$ IQR rule} calls anything beyond $Q3 + 1.5 \times \text{IQR} = 69.5$ an \textbf{outlier}: a value far from most others.
+\note{
+The rule is a \emph{flag}, not a verdict. It says ``look at these''; it doesn't say they're wrong. Next slide: we looked.
+
+For \texttt{campaign} (number of calls this campaign): Q1 = 1, Q3 = 3, fence = 6, 2,406 rows flagged, max 56.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{Outliers: rare is not the same as wrong}
+\centering\includegraphics[scale=.88]{f06_age_campaign}
+
+\raggedright\small
+The 469 flagged ages are inside the \hl{60+} group, the clients \emph{most} likely to say yes. Flagged \col{campaign} values are real too: an auto-dialler can call someone 56 times.
+\decision{\#9 \#10}{\proposed}{Keep \col{age} outliers and \col{campaign} values as they are.}{they are real clients, not typing errors. Removing the over-60s removes the best customers. Trees only compare values, so extremes don't distort J48.}
+\note{
+\texttt{campaign} caveat for the report: it's counted at the \emph{last} call, and calling stops once a client says yes. So part of the falling curve is how the data was recorded, not a real effect.
+}
+\end{frame}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{\S7 Repeated and useful columns}
+
+\begin{frame}{Correlation $r$: do two columns move together?}
+\small \textbf{Correlation} $r$ runs from $-1$ to 1. Near 0: unrelated. Near $\pm 1$: one column nearly predicts the other.
+{\scriptsize\color{muted}(illustration)}
+
+\medskip
+\centering\includegraphics{f17_scatter}
+
+\raggedright\small
+Two columns with $r \approx 1$ are near-copies: \textbf{redundant}. That matters for Naive Bayes, which treats every column as separate evidence and so counts the same fact twice.
+\note{
+Decision trees don't mind redundancy: they pick one of the copies and ignore the other.
+
+Next slide shows the real values for our five economic columns.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{Our five economic columns are near-copies, and a calendar}
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\small\textbf{Correlation $r$} between the indicators
+\centering\includegraphics{f07_corr}
+\column{.5\textwidth}
+\small\textbf{Yes-rate per \col{nr.employed} value} (calls)
+\centering\includegraphics{f08_nremployed}
+\end{columns}
+\small\raggedright \col{euribor3m} and \col{emp.var.rate}: $r = 0.97$. These are national figures, so everyone called in the same period gets the same values: only \textbf{375 combinations} in 41,188 rows. They mostly say \emph{when} a call happened.
+\note{
+\texttt{nr.employed} has just 11 values. Low values (amber) are 2009--2010, after the crisis, when yes-rates were 35--57\%.
+
+Report caveat: quarterly figures may be published late, so ``known before the call'' is mostly, not fully, true.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{$\chi^2$ by hand: is \texttt{contact} related to \texttt{y}?}
+\small\textbf{Idea}: if contact type didn't matter, both rows would be 11.27\% yes. Those ``no-effect'' counts are the \textbf{expected} $E$. $\chi^2$ adds up how far the \textbf{observed} counts $O$ are from them.
+
+\smallskip
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+observed {\color{muted}(expected)} & yes & no & total\\\midrule
+cellular & 3,853 {\color{muted}(2,945.2)} & 22,291 {\color{muted}(23,198.8)} & 26,144\\
+telephone & 787 {\color{muted}(1,694.8)} & 14,257 {\color{muted}(13,349.2)} & 15,044\\\midrule
+total & 4,640 & 36,548 & 41,188\\\bottomrule
+\end{tabular}
+
+\smallskip\raggedright
+\begin{columns}[T,onlytextwidth]
+\column{.5\textwidth}
+\small
+\begin{enumerate}
+  \item $E = \text{row total}\times\text{column total} / N$\\
+        {\footnotesize cellular-yes: $26{,}144 \times 4{,}640 / 41{,}188 = 2{,}945.2$}
+  \item Each cell adds $(O-E)^2/E$:\\
+        {\footnotesize $279.8 + 35.5 + 486.3 + 61.7 = \mathbf{863.3}$}
+\end{enumerate}
+\column{.46\textwidth}
+\small
+\begin{enumerate}\setcounter{enumi}{2}
+  \item Compare with the table value for 1 degree of freedom: 10.83 at $p = 0.001$.
+  \item $863.3 \gg 10.83$: far too big to be chance. Cellular \yes{14.7\%} vs telephone \hl{5.2\%}.
+\end{enumerate}
+\end{columns}
+\note{
+Exactly the Lecture 3 method, so also good midterm practice.
+
+$p = 0.001$ means: if contact really didn't matter, a $\chi^2$ above 10.83 would happen by chance only 1 time in 1,000. Degrees of freedom for a 2$\times$2 table = (2$-$1)(2$-$1) = 1.
+
+$\chi^2$ says ``related''; the yes-rates say how much.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{Information gain: does knowing a column make \texttt{y} easier to guess?}
+\begin{columns}[c,onlytextwidth]
+\column{.47\textwidth}
+\centering\includegraphics[scale=.88]{f18_ig_poutcome}
+\column{.5\textwidth}
+\small
+\textbf{Entropy} = how uncertain we are about \col{y}, in bits.\\
+{\footnotesize 0 bits: we already know. 1 bit: a coin flip. Our \col{y} (11\% yes): 0.508 bits.}
+
+\medskip
+Split clients by \col{poutcome}. Each group is more predictable (``success'' is 65\% yes), so average uncertainty drops to 0.464.
+
+\medskip
+\textbf{Information gain} = $0.508 - 0.464 = 0.044$ bits.\\
+{\footnotesize Exactly what Weka reports for \col{poutcome}. J48 chooses its splits this way.}
+\end{columns}
+\note{
+CS analogy: bits as in ``20 questions''. A good question shrinks the remaining uncertainty the most.
+
+The average is weighted by group size: the big ``nonexistent'' group (35,563 rows) counts most.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{Which columns carry the most information?}
+\begin{columns}[T,onlytextwidth]
+\column{.52\textwidth}
+\centering\includegraphics[scale=.88]{f09_infogain}
+\column{.45\textwidth}
+\small Weka's ranking on the proposed cleaned data:
+\begin{itemize}\small
+  \item \hl{Top 5 = the economic columns} (the ``calendar'')
+  \item \col{housing}, \col{loan}, \col{day\_of\_week}: almost 0
+  \item \col{pdays} = 0 once 999 is missing: its real day counts add nothing beyond \col{poutcome}
+\end{itemize}
+\medskip
+\scriptsize\color{muted}This ranking used all rows, so it's for understanding only. Choosing columns for the model is a learned step (crash course 8).
+\end{columns}
+\decision{\#7}{\proposed}{Keep all five economic columns in the cleaned file.}{dropping some is a fair idea, but choosing which ones learns from the data, so it belongs in Step 3, inside each fold.}
+\note{
+Redundancy doesn't hurt J48. It double-counts in Naive Bayes: that's a Step 3 argument for attribute selection.
+}
+\end{frame}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{\S8 Change over time, and the split}
+
+\begin{frame}{The world changed during the data}
+\centering\includegraphics[scale=.88]{f10_drift}
+
+\raggedright\small Yes-rate climbs from 2.1\% to 52.1\% while the interest rate falls from 4.9\% to 0.8\% (2008 crisis $\rightarrow$ 2010).
+\newterm{drift}{the link between inputs and outcome changes over time. A model trained on the past is used on the future, so drift can quietly break it.}
+\note{
+Amber bars = the last 20\% of rows: what a date-based test set would contain.
+
+Two panels on purpose: one chart with two y-axes can suggest a link the data doesn't show.
+
+Drift experiment (stretch, Nhi, after Nov 1): ``Would a 2008 model survive 2010?''
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{How to cut train from test}
+\begin{columns}[c,onlytextwidth]
+\column{.44\textwidth}
+\centering\includegraphics{f11_split}
+\column{.53\textwidth}
+\small
+\textbf{Date split} (old rows train, newest rows test): train has 6.4\% yes, test 30.8\%. We'd be testing the crisis, not the model.
+
+\medskip
+\textbf{Stratified random split}: both files keep 11.3\% yes, like the folds of 10-fold CV.
+
+\medskip
+{\footnotesize\color{muted}Feasibility run: Logistic 0.79 (random) vs 0.75 (date split); pruned tree 0.78 vs 0.66.}
+\end{columns}
+\decision{\#8}{\proposed}{Stratified random 80/20 split, seed 1. Date split only for the drift experiment.}{it matches how the rubric's 10-fold CV works. Report limitation: mixing years makes scores a bit optimistic for future campaigns.}
+\note{
+80/20 is a common default. One fixed seed (\texttt{Config.SEED}) makes every run reproducible.
+
+``Optimistic'': the model has seen some 2010 rows in training, so it's easier for it to score 2010 test rows than truly unseen future calls.
+}
+\end{frame}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{\S9 Did the cleaning change anything?}
+
+\begin{frame}{Before / after, in real Weka}
+\small Four versions of the data, each saved as ARFF and scored with 10-fold CV:\\
+{\footnotesize\color{muted}A = raw minus \col{duration} \quad B = A + duplicates removed \quad C = B + \col{pdays} in bins \quad D = B + 999 $\rightarrow$ ? (proposed)}
+
+\medskip
+\centering\includegraphics[scale=.88]{f12_weka}
+
+\raggedright\small Removing duplicates and binning change nothing measurable. Only \yes{999 $\rightarrow$ ?} moves a score, and only for J48.
+\note{
+Say: ``Cleaning is first about an honest dataset. Most rules don't change scores, and that's fine. The one that did is why we chose it.''
+
+For the report: show all twelve decisions, including those where we tested a change and chose \emph{not} to make it. That's the evidence of real analysis.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{Beyond ROC-AUC (version D)}
+\centering
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Model & Accuracy & Precision (yes) & Recall (yes) & Time for 10-fold CV\\\midrule
+ZeroR & 88.7\% & -- & 0.000 & 1.2 s\\
+J48 & 89.9\% & 0.635 & 0.244 & 14.9 s\\
+Naive Bayes & \hl{81.1\%} & 0.325 & \yes{0.630} & \yes{1.8 s}\\
+Logistic & 90.0\% & \yes{0.661} & 0.225 & 28.5 s\\\bottomrule
+\end{tabular}
+
+\smallskip\raggedright\small
+Naive Bayes has the \emph{lowest} accuracy but finds the most subscribers. At the default threshold J48 and Logistic reach only a quarter of them.
+\newterm{cost-sensitive learning}{tell the model a missed customer costs more than a wasted call. It then lowers its threshold. That's Step 3.}
+\decision{\#12}{\proposed}{No rebalancing in the cleaned file; handle the rare yes class with costs in Step 3.}{rebalancing (copying yes rows) learns from data, so it must happen inside each fold, and it would make the test file unrealistic.}
+\note{
+For Nhu (Step 2): default J48 ranks worse than Logistic (0.73 vs 0.79) because its leaves can hold as few as 2 rows: the overfitting picture from crash course slide 5. Try larger minimum leaf sizes (\texttt{-M}).
+}
+\end{frame}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{\S10 Handoff to M2}
+
+\begin{frame}{The cleaned file: four rules, in this order}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabularx}{\linewidth}{@{}>{\color{teal}\bfseries\Large}c X r@{}}
+1 & Remove exact duplicates on the raw rows (\#6) & 41,188 $\rightarrow$ 41,176 rows\\
+2 & Drop \col{duration} (\#1) & 21 $\rightarrow$ 20 columns\\
+3 & \col{pdays = 999} $\rightarrow$ missing \col{?} (\#4) & 39,661 values marked\\
+4 & Stratified 80/20 split, seed \col{Config.SEED} (\#8) & $\approx$ 32,941 / 8,235 rows\\
+\end{tabularx}
+
+\medskip\small
+All four are fixed rules (crash course 8), so they're safe before the split.\\
+Everything else stays raw: \col{unknown} values, \col{default}, outliers, all five economic columns.\\
+Both ARFF files share \textbf{one header} with every allowed value, even \col{default = yes} (3 rows).
+\note{
+This is the contract in \texttt{docs/data-contract.md}. Nhu's evaluation code depends on its column names and types, so after we agree it, nobody changes it without telling the team.
+
+Why one header: like an enum, if the test file's header lists a value the training file's doesn't, Weka treats them as different types.
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{Decide today}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}l L L c@{}}
+\toprule
+\# & Proposal & Because (plain words) & Agree?\\\midrule
+2 & Keep \col{unknown} as a category & unknown clients behave differently & \\
+3 & Keep \col{default} & ``status unknown'' predicts a low yes-rate & \\
+4 & 999 $\rightarrow$ missing & honest, and J48 better on all 5 seeds & \\
+5 & No new contacted-before column & \col{poutcome} already says it & \\
+6 & Remove 12 exact duplicates & a copy in train and test is a free answer & \\
+7 & Keep all 5 economic columns & choosing which to drop is Step 3 & \\
+8 & Stratified random 80/20, seed 1 & a date split tests the crisis, not the model & \\
+9 & Keep \col{campaign} as is & real values; note how it was recorded & \\
+10 & Keep \col{age} outliers & the over-60s are the best customers & \\
+11 & Dedup $\rightarrow$ drop duration $\rightarrow$ 999 $\rightarrow$ split & otherwise 1,784 real calls look like copies & \\
+12 & No rebalancing in the cleaned file & it learns from data; Step 3 uses costs & \\\bottomrule
+\end{tabularx}
+\note{
+Go row by row: agree, change, or reject. Agreed rows become DECIDED in \texttt{decisions.md}; record the meeting in \texttt{docs/meetings.md}.
+
+Also agree today: the cleaned file format (\texttt{data-contract.md}) and the cost numbers for Step 3 (cost of a call vs value of a subscription).
+}
+\end{frame}
+
+% ────────────────────────────────────────────────────────────────────────
+\begin{frame}{After today: M2 (Oct 19--25)}
+\begin{columns}[T,onlytextwidth]
+\column{.32\textwidth}
+\textbf{Nhi}\\[2pt]\small
+\begin{itemize}
+  \item Implement the agreed rules in \col{Preprocessor.java}
+  \item Write \col{train.arff} / \col{test.arff}
+  \item Work through \col{01\_eda.ipynb} before reading \col{02}
+\end{itemize}
+\column{.32\textwidth}
+\textbf{Nhu}\\[2pt]\small
+\begin{itemize}
+  \item Step 2: J48 in \col{ModelFactory}, \col{Evaluator}
+  \item Compare five classifiers in the Weka Experimenter (still open)
+  \item Repeat the before/after check in Java
+\end{itemize}
+\column{.32\textwidth}
+\textbf{Tin}\\[2pt]\small
+\begin{itemize}
+  \item Step 3: second model + cost-sensitive learning
+  \item Command line, \col{ModelIO}, review every PR
+  \item Update \col{decisions.md} after today
+\end{itemize}
+\end{columns}
+
+\bigskip\small
+Target: code feature-complete by Oct 25. Midterm week (Oct 26 -- Nov 1): fixes only.
+\note{
+Everyone must explain Step 1 at the presentation, so Nhi should do the guided worksheet herself first (it's unfilled in the repo); \texttt{02\_m1\_analysis.ipynb} is the worked answer.
+
+Course code still to confirm for the report cover: project PDF says IT160IU, lab reports say IT132IU.
+}
+\end{frame}
+
+% ════════════════════════════════════════════════════════════════════════
+\appendix
+\section*{Backup}
+
+\begin{frame}{Backup: likely questions}
+\small
+\begin{description}[``Why not drop all unknown rows?'']
+\setlength\itemsep{3pt}
+\item[``Why not drop all unknown rows?''] 26\% of the data, and a biased 26\% (7.3\% vs 12.7\% yes).
+\item[``Isn't 999 $\rightarrow$ ? imputing?''] No: marking is a per-row rule. Filling the ? with a value is imputation, done inside each fold.
+\item[``Cleaning barely moved scores?''] J48 already copes with most problems. The goal is an honest dataset; only \col{pdays} changed a score.
+\item[``Are the economic columns from the future?''] Mostly not: national figures for that day, month or quarter. Quarterly ones may be late; noted as a limitation.
+\item[``Why 80/20 and seed 1?''] Common default; one fixed seed makes every run reproducible.
+\item[``Why high accuracy, low recall for J48?''] At the default threshold it only says yes when quite sure. Step 3 moves the threshold with costs.
+\end{description}
+\note{Keep this slide for Q\&A only.}
+\end{frame}
+
+\begin{frame}{Glossary}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}
+\begin{description}[cost-sensitive]
+\item[instance] one row (one call)
+\item[attribute] one column (a feature)
+\item[class / label] the column we predict, \col{y}
+\item[ARFF] Weka file: typed header, then rows; \texttt{?} = missing
+\item[ZeroR] always answers the most common class
+\item[J48] Weka's decision tree
+\item[score] model's estimate that the answer is yes
+\item[threshold] score above which we call
+\item[overfitting] memorising training rows
+\item[10-fold CV] train on 9 parts, test on 1, ten times
+\item[stratified] every part keeps 11.27\% yes
+\item[seed] fixes the random shuffle
+\end{description}
+\column{.49\textwidth}
+\begin{description}[cost-sensitive]
+\item[leakage] info at training time that won't exist at prediction time
+\item[precision] of those we call, share who say yes
+\item[recall] of all who'd say yes, share we reach
+\item[ROC-AUC] P(random yes scored above random no)
+\item[outlier] value beyond Q3 + 1.5 $\times$ IQR
+\item[correlation] $-1$..1: do two columns move together
+\item[$\chi^2$] observed vs ``no-effect'' expected counts
+\item[entropy] uncertainty about \col{y}, in bits
+\item[info gain] entropy drop after splitting on a column
+\item[drift] the input--outcome link changes over time
+\item[impute] fill missing values (learned step)
+\item[cost-sensitive] missed customers cost more than wasted calls
+\end{description}
+\end{columns}
+\note{Hand this out or keep it open during the meeting.}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,16 @@
+variant,seed,accuracy_%,precision_yes,recall_yes,f1_yes,roc_auc,pr_auc,wall_s_10fold
+A raw (duration dropped),1,90.0044,0.651,0.242,0.353,0.698,0.365,16.8
+A raw (duration dropped),2,89.9947,0.644,0.25,0.36,0.711,0.369,15.4
+A raw (duration dropped),3,90.0772,0.661,0.245,0.357,0.699,0.364,16.0
+A raw (duration dropped),4,89.8805,0.631,0.245,0.353,0.708,0.365,16.3
+A raw (duration dropped),5,89.9728,0.646,0.243,0.353,0.707,0.367,17.2
+C + pdays binned,1,89.9723,0.643,0.247,0.357,0.706,0.361,15.4
+C + pdays binned,2,90.016,0.65,0.246,0.357,0.708,0.37,15.2
+C + pdays binned,3,90.0282,0.649,0.251,0.362,0.695,0.361,15.4
+C + pdays binned,4,89.9723,0.643,0.247,0.357,0.71,0.365,15.2
+C + pdays binned,5,90.0185,0.652,0.244,0.355,0.7,0.363,16.0
+D + pdays 999 as missing (proposed),1,89.8995,0.635,0.244,0.352,0.731,0.378,14.8
+D + pdays 999 as missing (proposed),2,89.931,0.638,0.245,0.354,0.732,0.383,14.6
+D + pdays 999 as missing (proposed),3,89.9845,0.645,0.247,0.357,0.73,0.381,14.6
+D + pdays 999 as missing (proposed),4,89.948,0.641,0.244,0.354,0.729,0.383,14.5
+D + pdays 999 as missing (proposed),5,90.0209,0.654,0.242,0.353,0.732,0.382,14.8

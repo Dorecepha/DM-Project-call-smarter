@@ -1,0 +1,17 @@
+variant,rows,model,accuracy_%,precision_yes,recall_yes,f1_yes,roc_auc,pr_auc,wall_s_10fold
+A raw (duration dropped),41188,ZeroR,88.7346,,0.0,,0.5,0.113,1.7
+A raw (duration dropped),41188,J48,90.0044,0.651,0.242,0.353,0.698,0.365,18.2
+A raw (duration dropped),41188,NaiveBayes,85.049,0.383,0.538,0.448,0.775,0.405,2.0
+A raw (duration dropped),41188,Logistic,89.9898,0.661,0.229,0.34,0.791,0.451,28.1
+B + duplicates removed,41176,ZeroR,88.7337,,0.0,,0.5,0.113,1.1
+B + duplicates removed,41176,J48,89.9796,0.644,0.247,0.357,0.705,0.362,15.9
+B + duplicates removed,41176,NaiveBayes,85.0301,0.383,0.538,0.447,0.775,0.405,1.9
+B + duplicates removed,41176,Logistic,89.9966,0.662,0.229,0.341,0.791,0.452,25.9
+C + pdays binned,41176,ZeroR,88.7337,,0.0,,0.5,0.113,1.2
+C + pdays binned,41176,J48,89.9723,0.643,0.247,0.357,0.706,0.361,15.4
+C + pdays binned,41176,NaiveBayes,81.8049,0.334,0.619,0.434,0.775,0.391,1.8
+C + pdays binned,41176,Logistic,89.9942,0.661,0.23,0.341,0.791,0.452,27.7
+D + pdays 999 as missing (proposed),41176,ZeroR,88.7337,,0.0,,0.5,0.113,1.2
+D + pdays 999 as missing (proposed),41176,J48,89.8995,0.635,0.244,0.352,0.731,0.378,14.9
+D + pdays 999 as missing (proposed),41176,NaiveBayes,81.0909,0.325,0.63,0.429,0.774,0.381,1.8
+D + pdays 999 as missing (proposed),41176,Logistic,89.9699,0.661,0.225,0.336,0.791,0.45,28.5
