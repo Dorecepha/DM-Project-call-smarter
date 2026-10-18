@@ -36,10 +36,38 @@ Missing values: none as empty cells; categorical gaps are coded as the value `un
 
 ## Cleaned schema (Preprocessor output)
 
-> **TO AGREE AT KICK-OFF.** Nhu's (Peer B) evaluation code depends on this table: attribute names,
-> types and the class attribute `y` must not change after it is agreed without telling the team.
-> Until then, `preprocess` outputs the raw schema unchanged.
+> **AGREED at the kick-off (2026-10-18) — frozen.** Proposed by Tin (2026-10-16). Nhu's (Peer B) evaluation code depends
+> on this table: attribute names, types and the class attribute `y` must not change without a team message and a PR.
+> Until Nhi's M2 rules are merged, `preprocess` still outputs the raw schema. Evidence: `docs/decisions.md`, `eda/02_m1_analysis.ipynb`.
+
+Rules, in this order (decisions.md #11): (1) remove 12 exact duplicate rows on the raw data (#6) → (2) drop `duration` (#1)
+→ (3) `pdays = 999` → missing `?` (#4) → (4) stratified 80/20 split, seed `Config.SEED` (#8).
+Output: `train.arff` + `test.arff`, same header, **41,176 rows in total × 20 attributes**, ≈ 11.27% `yes` in each file
+(≈ 32,941 / 8,235 rows).
 
 | # | Name | Type | Allowed values / range | Derived from / rule (decisions.md #) |
 |---|---|---|---|---|
-| | | | | |
+| 1 | `age` | numeric | 17 – 98 | raw, unchanged (outliers kept, #10) |
+| 2 | `job` | nominal | as raw, incl. `unknown` | raw, unchanged (#2) |
+| 3 | `marital` | nominal | as raw, incl. `unknown` | raw, unchanged (#2) |
+| 4 | `education` | nominal | as raw, incl. `unknown` | raw, unchanged (#2) |
+| 5 | `default` | nominal | no, unknown, yes | raw, unchanged (#2, #3) |
+| 6 | `housing` | nominal | no, unknown, yes | raw, unchanged (#2) |
+| 7 | `loan` | nominal | no, unknown, yes | raw, unchanged (#2) |
+| 8 | `contact` | nominal | cellular, telephone | raw, unchanged |
+| 9 | `month` | nominal | mar … dec (10 values) | raw, unchanged |
+| 10 | `day_of_week` | nominal | mon … fri | raw, unchanged |
+| — | ~~`duration`~~ | — | — | **removed** (#1, leakage) |
+| 11 | `campaign` | numeric | 1 – 56 | raw, unchanged (no cap, #9) |
+| 12 | `pdays` | numeric | 0 – 27, or **missing `?`** (39,661 rows) | raw with `999 → ?` (#4) |
+| 13 | `previous` | numeric | 0 – 7 | raw, unchanged |
+| 14 | `poutcome` | nominal | failure, nonexistent, success | raw, unchanged; is the "contacted before" flag (#5) |
+| 15 | `emp.var.rate` | numeric | −3.4 – 1.4 | raw, unchanged (#7) |
+| 16 | `cons.price.idx` | numeric | 92.201 – 94.767 | raw, unchanged (#7) |
+| 17 | `cons.conf.idx` | numeric | −50.8 – −26.9 | raw, unchanged (#7) |
+| 18 | `euribor3m` | numeric | 0.634 – 5.045 | raw, unchanged (#7) |
+| 19 | `nr.employed` | numeric | 4963.6 – 5228.1 | raw, unchanged (#7) |
+| 20 | `y` | nominal (class) | no, yes | raw, unchanged; class attribute, looked up by name |
+
+Nominal value lists must be the **full raw lists in both files** (one shared header), even if a value such as
+`default = yes` (3 rows) happens to fall only in one file.

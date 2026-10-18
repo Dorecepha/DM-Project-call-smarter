@@ -30,8 +30,8 @@ import weka.core.Instances;
  * <p>Leakage test for any column: <i>"At the moment the bank decides whether to call (right
  * before each call), would it know this value?"</i> If not, the column must not be an input.
  *
- * <p>Every rule below is listed in {@code docs/decisions.md}. Do not implement a rule whose
- * Choice there is still "OPEN".
+ * <p>Every rule below is listed in {@code docs/decisions.md}; all Step 1 rows (#1&ndash;#12) were
+ * decided at the kick-off on 2026-10-18. Do not implement a rule whose Choice there is "OPEN".
  */
 public final class Preprocessor {
 
@@ -62,17 +62,18 @@ public final class Preprocessor {
     /**
      * Applies the fixed, row-by-row cleaning rules. Currently returns the data unchanged.
      *
-     * <p>TODO(Nhi): implement the rules below once their row in docs/decisions.md is decided,
-     * then call them here in a deliberate order (removing duplicates should come after any
-     * rule that changes column values, and always before the split).
+     * <p>TODO(Nhi): implement the rules below and call them here in the order of decisions.md #11
+     * (decided): remove duplicates FIRST, on the raw rows, while {@code duration} still tells
+     * different calls apart (after dropping it, 1,784 rows look like duplicates instead of 12);
+     * always before the split. Expected result: 41,176 rows x 20 attributes (docs/data-contract.md).
      */
     public static Instances applyCleaningRules(Instances data) throws Exception {
         Instances out = data;
+        // out = removeDuplicates(out);      // decisions.md #6 (decided; must run first, see #11)
         // out = dropDuration(out);          // decisions.md #1 (decided: drop)
-        // out = treatUnknown(out);          // decisions.md #2, #3
-        // out = recodePdays(out);           // decisions.md #4
-        // out = addContactedBeforeFlag(out); // decisions.md #5
-        // out = removeDuplicates(out);      // decisions.md #6
+        // out = recodePdays(out);           // decisions.md #4 (decided: 999 -> missing)
+        // treatUnknown: decisions.md #2, #3 (decided: keep "unknown" and `default` as is -> no code)
+        // addContactedBeforeFlag: decisions.md #5 (decided: no flag, poutcome already is it -> no code)
         return out;
     }
 
@@ -81,46 +82,53 @@ public final class Preprocessor {
      * It is only known after the call, so it fails the leakage test. Hint:
      * {@code weka.filters.unsupervised.attribute.Remove} with {@code setAttributeIndices}, or
      * {@code Instances.deleteAttributeAt(data.attribute("duration").index())}.
-     * Keep a way to produce a with-duration version for the leakage demo in the report.
+     * The with-duration number for the leakage demo comes from the Weka Explorer on the raw
+     * ARFF (docs/plan.md, task N3), so no with-duration option is needed here.
      */
     static Instances dropDuration(Instances data) throws Exception {
         return data;
     }
 
     /**
-     * TODO(Nhi): decide (decisions.md #2, #3) whether "unknown" stays a category, is merged,
-     * or rows are deleted; and whether {@code default} is kept. Imputing with a mode/mean is
-     * NOT allowed here (it learns from data) &mdash; that would go in a FilteredClassifier.
-     * Hints: {@code weka.filters.unsupervised.attribute.MergeManyValues}, {@code RenameNominalValues}.
+     * Decided (decisions.md #2, #3): "unknown" stays its own category in every column and
+     * {@code default} is kept unchanged, so this rule needs no code.
+     *
+     * <p>TODO(Nhi): delete this method and leave the comment in {@link #applyCleaningRules}
+     * that cites #2/#3, so a reader sees the decision was made on purpose.
      */
     static Instances treatUnknown(Instances data) throws Exception {
         return data;
     }
 
     /**
-     * TODO(Nhi): recode {@code pdays} (decisions.md #4). 999 is a code meaning "not previously
-     * contacted", not a number of days. Options: binning to a nominal attribute, a separate
-     * flag + missing value, etc. Hints: {@code weka.filters.unsupervised.attribute.NumericToNominal},
-     * {@code Discretize} with fixed (not learned) cut points, or build a new {@code Attribute}.
+     * TODO(Nhi): recode {@code pdays} (decisions.md #4, decided): every 999 becomes a missing
+     * value {@code ?}; {@code pdays} stays numeric (0&ndash;27). 999 means "no day count recorded",
+     * not a number of days. This only MARKS values as missing (a fixed per-row rule); filling
+     * them in would be imputation, which learns from data and is not allowed here.
+     * Hint: loop over the rows and call {@code Instance.setMissing(attrIndex)} where the value
+     * is 999. Expected: 39,661 missing values after duplicates are removed.
      */
     static Instances recodePdays(Instances data) throws Exception {
         return data;
     }
 
     /**
-     * TODO(Nhi): derive a "contacted before" flag (decisions.md #5). Decide whether it comes
-     * from {@code previous > 0} or {@code pdays != 999}: they disagree on 4,110 rows.
-     * Hints: {@code weka.filters.unsupervised.attribute.AddExpression} or
-     * {@code Instances.insertAttributeAt} + {@code Instance.setValue}.
+     * Decided (decisions.md #5): no new flag. {@code poutcome = nonexistent} matches
+     * {@code previous = 0} on every row, so {@code poutcome} already is the "contacted before"
+     * flag; adding one would duplicate a column. This rule needs no code.
+     *
+     * <p>TODO(Nhi): delete this method and leave the comment in {@link #applyCleaningRules}
+     * that cites #5.
      */
     static Instances addContactedBeforeFlag(Instances data) throws Exception {
         return data;
     }
 
     /**
-     * TODO(Nhi): remove exact duplicate rows (decisions.md #6) before the split, so the same
-     * row cannot land in both train and test. Hint: compare {@code Instance.toString()} in a
-     * {@code HashSet<String>}; keep the first occurrence and print how many were removed.
+     * TODO(Nhi): remove exact duplicate rows (decisions.md #6, decided) on the raw rows, before
+     * dropping {@code duration} and before the split, so the same row cannot land in both train
+     * and test. Hint: compare {@code Instance.toString()} in a {@code HashSet<String>}; keep the
+     * first occurrence and print how many were removed (expected: 12).
      */
     static Instances removeDuplicates(Instances data) throws Exception {
         return data;
