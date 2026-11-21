@@ -3,10 +3,14 @@ package vn.edu.hcmiu.bankmining.data;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import vn.edu.hcmiu.bankmining.Config;
+import weka.core.Attribute;
+import weka.core.Instance;
 import weka.core.Instances;
 
 /**
@@ -69,8 +73,8 @@ public final class Preprocessor {
      */
     public static Instances applyCleaningRules(Instances data) throws Exception {
         Instances out = data;
-        // out = removeDuplicates(out);      // decisions.md #6 (decided; must run first, see #11)
-        // out = dropDuration(out);          // decisions.md #1 (decided: drop)
+        out = removeDuplicates(out);      // decisions.md #6 (decided; must run first, see #11)
+        out = dropDuration(out);          // decisions.md #1 (decided: drop)
         // out = recodePdays(out);           // decisions.md #4 (decided: 999 -> missing)
         // treatUnknown: decisions.md #2, #3 (decided: keep "unknown" and `default` as is -> no code)
         // addContactedBeforeFlag: decisions.md #5 (decided: no flag, poutcome already is it -> no code)
@@ -86,7 +90,12 @@ public final class Preprocessor {
      * ARFF (docs/plan.md, task N3), so no with-duration option is needed here.
      */
     static Instances dropDuration(Instances data) throws Exception {
-        return data;
+        Instances out = new Instances(data);
+        Attribute durationAttr = out.attribute("duration");
+        if (durationAttr != null) {
+            out.deleteAttributeAt(durationAttr.index());
+        }
+        return out;
     }
 
     /**
@@ -131,7 +140,19 @@ public final class Preprocessor {
      * first occurrence and print how many were removed (expected: 12).
      */
     static Instances removeDuplicates(Instances data) throws Exception {
-        return data;
+        Instances out = new Instances(data, 0);
+        Set<String> seen = new HashSet<>();
+        int removed = 0;
+        for (int i = 0; i < data.numInstances(); i++) {
+            Instance row = data.instance(i);
+            if (seen.add(row.toString())) {
+                out.add(row);
+            } else {
+                removed++;
+            }
+        }
+        System.out.println(removed + " duplicates removed");
+        return out;
     }
 
     /**
