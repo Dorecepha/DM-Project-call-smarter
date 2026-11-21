@@ -75,7 +75,7 @@ public final class Preprocessor {
         Instances out = data;
         out = removeDuplicates(out);      // decisions.md #6 (decided; must run first, see #11)
         out = dropDuration(out);          // decisions.md #1 (decided: drop)
-        // out = recodePdays(out);           // decisions.md #4 (decided: 999 -> missing)
+        out = recodePdays(out);           // decisions.md #4 (decided: 999 -> missing)
         // treatUnknown: decisions.md #2, #3 (decided: keep "unknown" and `default` as is -> no code)
         // addContactedBeforeFlag: decisions.md #5 (decided: no flag, poutcome already is it -> no code)
         return out;
@@ -99,15 +99,9 @@ public final class Preprocessor {
     }
 
     /**
-     * Decided (decisions.md #2, #3): "unknown" stays its own category in every column and
-     * {@code default} is kept unchanged, so this rule needs no code.
-     *
      * <p>TODO(Nhi): delete this method and leave the comment in {@link #applyCleaningRules}
      * that cites #2/#3, so a reader sees the decision was made on purpose.
      */
-    static Instances treatUnknown(Instances data) throws Exception {
-        return data;
-    }
 
     /**
      * TODO(Nhi): recode {@code pdays} (decisions.md #4, decided): every 999 becomes a missing
@@ -118,20 +112,23 @@ public final class Preprocessor {
      * is 999. Expected: 39,661 missing values after duplicates are removed.
      */
     static Instances recodePdays(Instances data) throws Exception {
-        return data;
+        Instances out = new Instances(data);
+        Attribute pdaysAttr = out.attribute("pdays");
+        if (pdaysAttr != null) {
+            int pdaysIdx = pdaysAttr.index();
+            for (int i = 0; i < out.numInstances(); i++) {
+                Instance row = out.instance(i);
+                if (!row.isMissing(pdaysIdx) && row.value(pdaysIdx) == 999.0) {
+                    row.setMissing(pdaysIdx);
+                }
+            }
+        }
+        return out;
     }
-
     /**
-     * Decided (decisions.md #5): no new flag. {@code poutcome = nonexistent} matches
-     * {@code previous = 0} on every row, so {@code poutcome} already is the "contacted before"
-     * flag; adding one would duplicate a column. This rule needs no code.
-     *
      * <p>TODO(Nhi): delete this method and leave the comment in {@link #applyCleaningRules}
      * that cites #5.
      */
-    static Instances addContactedBeforeFlag(Instances data) throws Exception {
-        return data;
-    }
 
     /**
      * TODO(Nhi): remove exact duplicate rows (decisions.md #6, decided) on the raw rows, before
