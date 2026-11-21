@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.List;
+import vn.edu.hcmiu.bankmining.eval.EvalResult;
 
 import vn.edu.hcmiu.bankmining.data.DataLoader;
 import vn.edu.hcmiu.bankmining.data.Preprocessor;
@@ -123,14 +125,37 @@ public final class Main {
 
     private static int evaluate(Map<String, String> o) throws Exception {
         allowOnly(o, "train", "test", "model", "out");
-        PathUtil.requireFile(require(o, "train"));
-        PathUtil.requireFile(require(o, "test"));
-        parseModel(require(o, "model"));
+        Path trainFile = PathUtil.requireFile(require(o, "train"));
+        Path testFile = PathUtil.requireFile(require(o, "test"));
+        ModelName name = parseModel(require(o, "model"));
         // TODO(Nhu): load both ARFF files, check their headers match (train.equalHeaders(test)),
         //  then call Evaluator.crossValidate / evaluateOnTest / baseline / writeResults and
         //  BusinessEval. Remove this message when done.
-        System.err.println("evaluate: not implemented yet (Peer B / Nhu) - see eval/Evaluator.java");
-        return EXIT_NOT_IMPLEMENTED;
+        Path out = PathUtil.ensureDir(o.getOrDefault("out", Config.DEFAULT_OUTPUT_DIR));
+        
+        Instances train = DataLoader.loadArff(trainFile);
+        Instances test = DataLoader.loadArff(testFile);
+        if (!train.equalHeaders(test)) {
+            throw new IllegalArgumentException(
+                    "Train and test headers do not match: " + train.equalHeadersMsg(test));
+        }
+
+        Classifier model = ModelFactory.create(name);
+        EvalResult modelCv = Evaluator.crossValidate(name.name(), model, train, Evaluator.DEFAULT_FOLDS);
+        EvalResult modelTest = Evaluator.evaluateOnTest(name.name(), model, train, test);
+        List<EvalResult> base = Evaluator.baseline(train, test);
+
+        List<EvalResult> all = List.of(modelCv, modelTest, base.get(0), base.get(1));
+        for (EvalResult r : all) {
+            Evaluator.writeResults(out, r);
+            System.out.printf("=== %s (%s, %,d rows) ===%n", r.model, r.setting, r.rows);
+            System.out.printf("accuracy %.2f%% | P(yes) %.4f | R(yes) %.4f | F1(yes) %.4f | ROC-AUC %.4f | PR-AUC %.4f%n",
+                    r.accuracy, r.precisionYes, r.recallYes, r.f1Yes, r.rocAuc, r.prAuc);
+            System.out.printf("build %.2f ms | predict %.2f ms%n%s%n",
+                    r.buildMs, r.predictMs, r.confusionMatrix);
+        }
+        System.out.println("Wrote 4 rows -> " + out.resolve(Evaluator.RESULTS_FILE));
+        return EXIT_OK;
     }
 
     // ── Argument parsing (plain Java, no libraries) ──────────────────────────

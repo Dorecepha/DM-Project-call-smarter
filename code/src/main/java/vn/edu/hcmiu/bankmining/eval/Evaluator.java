@@ -1,27 +1,31 @@
 package vn.edu.hcmiu.bankmining.eval;
 
+import java.io.BufferedWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.List;
+import java.util.Random;
 
+import vn.edu.hcmiu.bankmining.Config;
+import weka.classifiers.AbstractClassifier;
 import weka.classifiers.Classifier;
+import weka.classifiers.Evaluation;
+import weka.classifiers.rules.ZeroR;
 import weka.core.Instance;
 import weka.core.Instances;
 
 /**
  * Step 4: evaluation of one model.
  *
- * <p>Build time and prediction time are measured separately (assignment hint). The pattern:
- * <pre>
- * long t0 = System.nanoTime();
- * model.buildClassifier(train);
- * long buildNanos = System.nanoTime() - t0;
- *
- * t0 = System.nanoTime();
- * for (Instance x : test) model.distributionForInstance(x);
- * long predictNanos = System.nanoTime() - t0;
- * </pre>
- * {@link #timeBuild} and {@link #timePredict} implement exactly this.
+ * <p>Build time and prediction time are measured separately using {@link #timeBuild}
+ * and {@link #timePredict}.
  */
 public final class Evaluator {
+
+    public static final int DEFAULT_FOLDS = 10;
+    public static final String RESULTS_FILE = "results.csv";
 
     private Evaluator() {
     }
@@ -43,47 +47,111 @@ public final class Evaluator {
     }
 
     /**
-     * 10-fold stratified cross-validation on the training file.
-     *
-     * <p>TODO(Nhu): {@code Evaluation eval = new Evaluation(train);
-     * eval.crossValidateModel(model, train, 10, new Random(Config.SEED));} &mdash; note that
-     * crossValidateModel copies the model per fold, so {@code model} itself stays untrained.
-     * Return the Evaluation (or a small result object) for {@link #writeResults}.
+     * Stratified k-fold cross-validation on the training file using {@link Config#SEED}.
+     * Build and prediction times are reported as the mean per fold in milliseconds.
      */
-    public static Object crossValidate(Classifier model, Instances train, int folds) throws Exception {
-        throw new UnsupportedOperationException("crossValidate not implemented yet (Nhu)");
+    public static EvalResult crossValidate(
+            String modelName, Classifier model, Instances train, int folds) throws Exception {
+        Random rnd = new Random(Config.SEED);
+        Instances shuffled = new Instances(train);
+        shuffled.randomize(rnd);
+        if (shuffled.classAttribute().isNominal()) {
+            shuffled.stratify(folds);
+        }
+
+        Evaluation eval = new Evaluation(shuffled);
+        long totalBuildNanos = 0;
+        long totalPredictNanos = 0;
+
+        for (int i = 0; i < folds; i++) {
+            Instances foldTrain = shuffled.trainCV(folds, i, rnd);
+            Instances foldTest = shuffled.testCV(folds, i);
+            eval.setPriors(foldTrain);
+
+            Classifier copy = AbstractClassifier.makeCopy(model);
+            totalBuildNanos += timeBuild(copy, foldTrain);
+            totalPredictNanos += timePredict(copy, foldTest);
+            eval.evaluateModel(copy, foldTest);
+        }
+
+        double meanBuildMs = totalBuildNanos / 1e6 / folds;
+        double meanPredictMs = totalPredictNanos / 1e6 / folds;
+        return toResult(modelName, "cv" + folds, train, train.numInstances(),
+                eval, meanBuildMs, meanPredictMs);
     }
 
     /**
-     * Train on the whole training file, evaluate on the separate test file.
-     *
-     * <p>TODO(Nhu): {@code eval.evaluateModel(model, test)}; use {@link #timeBuild} /
-     * {@link #timePredict} for the timings. Report per-class precision/recall/F1 (the "yes"
-     * class matters most: only ~11% of rows), {@code eval.areaUnderROC(yesIndex)}, and
-     * {@code eval.toMatrixString()}.
+     * Trains a fresh copy of {@code model} on the whole training file and evaluates it
+     * on the separate test file.
      */
-    public static Object evaluateOnTest(Classifier model, Instances train, Instances test) throws Exception {
-        throw new UnsupportedOperationException("evaluateOnTest not implemented yet (Nhu)");
+    public static EvalResult evaluateOnTest(
+            String modelName, Classifier model, Instances train, Instances test) throws Exception {
+        Classifier copy = AbstractClassifier.makeCopy(model);
+        long buildNanos = timeBuild(copy, train);
+        long predictNanos = timePredict(copy, test);
+
+        Evaluation eval = new Evaluation(train);
+        eval.evaluateModel(copy, test);
+
+        return toResult(modelName, "test", train, test.numInstances(),
+                eval, buildNanos / 1e6, predictNanos / 1e6);
     }
 
     /**
-     * Baseline every model must beat.
-     *
-     * <p>TODO(Nhu): same as above with {@code weka.classifiers.rules.ZeroR} (always predicts
-     * "no", ~88.7% accuracy &mdash; which is why accuracy alone is a misleading metric here).
+     * ZeroR baseline (always predicts the majority class "no"), evaluated with both
+     * 10-fold CV on {@code train} and hold-out evaluation on {@code test}.
      */
-    public static Object baseline(Instances train, Instances test) throws Exception {
-        throw new UnsupportedOperationException("baseline not implemented yet (Nhu)");
+    public static List<EvalResult> baseline(Instances train, Instances test) throws Exception {
+        EvalResult cv = crossValidate("ZeroR", new ZeroR(), train, DEFAULT_FOLDS);
+        EvalResult holdout = evaluateOnTest("ZeroR", new ZeroR(), train, test);
+        return List.of(cv, holdout);
     }
 
     /**
-     * Appends one row per model to {@code outDir/results.csv}.
-     *
-     * <p>TODO(Nhu): agree the columns with the team (model, setting, accuracy, precision_yes,
-     * recall_yes, f1_yes, roc_auc, build_ms, predict_ms, ...). The report tables are built
-     * from this file, so keep the column set stable once agreed.
+     * Appends one result row to {@code outDir/results.csv}, writing the header only if
+     * the file does not exist yet or is empty.
      */
-    public static void writeResults(Path outDir, Object result) throws Exception {
-        throw new UnsupportedOperationException("writeResults not implemented yet (Nhu)");
+    public static void writeResults(Path outDir, EvalResult result) throws Exception {
+        Files.createDirectories(outDir);
+        Path csv = outDir.resolve(RESULTS_FILE);
+        boolean writeHeader = !Files.exists(csv) || Files.size(csv) == 0;
+
+        try (BufferedWriter out = Files.newBufferedWriter(
+                csv, StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
+            if (writeHeader) {
+                out.write(EvalResult.CSV_HEADER);
+                out.newLine();
+            }
+            out.write(result.toCsvRow());
+            out.newLine();
+        }
+    }
+
+    private static EvalResult toResult(
+            String modelName,
+            String setting,
+            Instances header,
+            int rows,
+            Evaluation eval,
+            double buildMs,
+            double predictMs) throws Exception {
+        int yes = header.classAttribute().indexOfValue("yes");
+        if (yes < 0) {
+            throw new IllegalArgumentException("Class attribute has no 'yes' value");
+        }
+        return new EvalResult(
+                modelName,
+                setting,
+                rows,
+                eval.pctCorrect(),
+                eval.precision(yes),
+                eval.recall(yes),
+                eval.fMeasure(yes),
+                eval.areaUnderROC(yes),
+                eval.areaUnderPRC(yes),
+                buildMs,
+                predictMs,
+                eval.toMatrixString("Confusion matrix (rows = actual, columns = predicted)"));
     }
 }
