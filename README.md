@@ -45,7 +45,9 @@ java -jar bankmining.jar --help
 - All path arguments accept **absolute or relative** paths (relative to the current working directory).
 - `preprocess` writes `<dir>/train.arff` and `<dir>/test.arff` (stratified, seed `Config.SEED`).
 - `train` writes the binary model file `<out>/<MODEL>`, e.g. `output/DECISIONTREE`.
-- `evaluate` is not implemented yet (Nhu).
+- `evaluate` runs 10-fold CV on the train file and a train → test evaluation, for the chosen model and the ZeroR
+  baseline, and writes `<out>/results.csv` (one row per model and setting; re-running replaces rows). Build and
+  prediction times are measured separately.
 - Exit codes: `0` ok, `1` error, `2` bad arguments, `3` not implemented yet.
 
 ## Repository map

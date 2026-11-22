@@ -2,17 +2,19 @@ package vn.edu.hcmiu.bankmining;
 
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.List;
-import vn.edu.hcmiu.bankmining.eval.EvalResult;
 
 import vn.edu.hcmiu.bankmining.data.DataLoader;
 import vn.edu.hcmiu.bankmining.data.Preprocessor;
+import vn.edu.hcmiu.bankmining.eval.EvalResult;
 import vn.edu.hcmiu.bankmining.eval.Evaluator;
+import vn.edu.hcmiu.bankmining.eval.HoldoutResult;
 import vn.edu.hcmiu.bankmining.model.ModelFactory;
 import vn.edu.hcmiu.bankmining.model.ModelIO;
 import vn.edu.hcmiu.bankmining.model.ModelName;
@@ -128,11 +130,8 @@ public final class Main {
         Path trainFile = PathUtil.requireFile(require(o, "train"));
         Path testFile = PathUtil.requireFile(require(o, "test"));
         ModelName name = parseModel(require(o, "model"));
-        // TODO(Nhu): load both ARFF files, check their headers match (train.equalHeaders(test)),
-        //  then call Evaluator.crossValidate / evaluateOnTest / baseline / writeResults and
-        //  BusinessEval. Remove this message when done.
         Path out = PathUtil.ensureDir(o.getOrDefault("out", Config.DEFAULT_OUTPUT_DIR));
-        
+
         Instances train = DataLoader.loadArff(trainFile);
         Instances test = DataLoader.loadArff(testFile);
         if (!train.equalHeaders(test)) {
@@ -142,19 +141,24 @@ public final class Main {
 
         Classifier model = ModelFactory.create(name);
         EvalResult modelCv = Evaluator.crossValidate(name.name(), model, train, Evaluator.DEFAULT_FOLDS);
-        EvalResult modelTest = Evaluator.evaluateOnTest(name.name(), model, train, test);
-        List<EvalResult> base = Evaluator.baseline(train, test);
+        HoldoutResult modelTest = Evaluator.evaluateOnTest(name.name(), model, train, test);
+        // TODO(Nhu): U4 - call BusinessEval with modelTest.model (already trained on the whole
+        //  train file) and modelTest.pYes, so the lift/profit curves use the same fit as results.csv.
 
-        List<EvalResult> all = List.of(modelCv, modelTest, base.get(0), base.get(1));
+        List<EvalResult> all = new ArrayList<>();
+        all.add(modelCv);
+        all.add(modelTest.result);
+        all.addAll(Evaluator.baseline(train, test));
+        Evaluator.writeResults(out, all);
         for (EvalResult r : all) {
-            Evaluator.writeResults(out, r);
             System.out.printf("=== %s (%s, %,d rows) ===%n", r.model, r.setting, r.rows);
             System.out.printf("accuracy %.2f%% | P(yes) %.4f | R(yes) %.4f | F1(yes) %.4f | ROC-AUC %.4f | PR-AUC %.4f%n",
                     r.accuracy, r.precisionYes, r.recallYes, r.f1Yes, r.rocAuc, r.prAuc);
             System.out.printf("build %.2f ms | predict %.2f ms%n%s%n",
                     r.buildMs, r.predictMs, r.confusionMatrix);
         }
-        System.out.println("Wrote 4 rows -> " + out.resolve(Evaluator.RESULTS_FILE));
+        System.out.printf("Wrote %d rows (same model + setting rows are replaced) -> %s%n",
+                all.size(), out.resolve(Evaluator.RESULTS_FILE));
         return EXIT_OK;
     }
 
@@ -243,8 +247,8 @@ public final class Main {
     }
 
     private static double yesRate(Instances d) {
-        int yes = d.classAttribute().indexOfValue("yes");
-        if (yes < 0 || d.numInstances() == 0) {
+        int yes = DataLoader.positiveClassIndex(d);
+        if (d.numInstances() == 0) {
             return Double.NaN;
         }
         int n = 0;

@@ -8,6 +8,25 @@ in `docs/data-contract.md` is frozen. Tin did Nhu's M1 items: the classifier scr
 Java CV spike is `spikes/CvSpike.java`. From now on the job is to **turn the decisions into Java (M2)**, **write them up (M3)**
 and **present them (M4)**.
 
+### Status update 2026-11-23 (Tin)
+- **Merged:** N1 + N2 (`Preprocessor`: dedup → drop `duration` → `pdays` 999 → `?`), N3 (Weka leakage numbers in
+  decisions.md #1) and U1 (`Evaluator`, `evaluate` command). `preprocess` matches `data-contract.md` exactly:
+  12 duplicates removed, 32,941 train / 8,235 test rows, 11.27% yes in each, 39,661 missing `pdays`.
+- **Changed after the merge** (cleanup PR, review by Nhu):
+  - `results.csv` keeps one row per (model, setting): re-running `evaluate` replaces rows instead of adding duplicates.
+    Units are documented in `EvalResult` (accuracy is a percentage, the other metrics are 0–1, `NaN` = undefined).
+  - `Evaluator.evaluateOnTest` now returns a `HoldoutResult`: the metrics, **the trained model** and `pYes` (probability
+    of "yes" per test row). U4 should use these instead of training the model again.
+  - `Config.POSITIVE_CLASS` + `DataLoader.positiveClassIndex(data)` replace the hard-coded `"yes"`.
+  - `dropDuration` / `recodePdays` now throw if the column is missing, instead of silently skipping the rule.
+- **Expected J48 number corrected:** default J48 with 10-fold CV on `train.arff` gives ROC-AUC **0.708**, not 0.73. On all
+  41,176 cleaned rows it gives 0.731, the same as variant D in `eda/m1_weka_check.csv`, so the code is right. The gap
+  is from using 80% of the rows (U1, N2 sanity check and U2 should compare against 0.708).
+- **Next:** Nhu U2 (J48 options) and U3 (before/after screening; N2 is merged so it is unblocked), then U4 once
+  Tin's `CostConfig` lands. Nhi N4 (preprocessing chapter). Tin Step 3.
+- **Dates:** the M2–M4 dates below have passed. The final deadline is set by the lab instructor; new due dates:
+  TODO(Tin) — fill in once confirmed.
+
 ---
 
 ## 0. How to use this file
@@ -129,7 +148,8 @@ prints 12 duplicates removed, and train ≈ 32,941 / test ≈ 8,235 rows with �
    contract is frozen.
 5. **Sanity check:** open `data/processed/train.arff` in the Weka Explorer, go to Classify, choose J48 and run 10-fold CV.
    ROC-AUC for `yes` should be close to the 0.73 of variant D in `eda/m1_weka_check.csv`. It won't be identical, because
-   that run used all rows and this file is 80% of them.
+   that run used all rows and this file is 80% of them (measured after the merge: 0.708 on `train.arff`, 0.731 on all
+   cleaned rows).
 
 **Done when:** `preprocess` matches the contract (41,176 rows × 20 attributes in total) and the sanity-check number is in the PR.
 **PR:** a small table of rows, attributes, % yes and missing `pdays` for train and test, plus the J48 sanity number.
@@ -264,7 +284,7 @@ ROC-AUC 0.5.
 
 **Watch out:** until Nhi's N1 is merged, today's `train.arff` still contains `duration`, so J48 will look far too good
 (ROC-AUC around 0.9). That is the leakage of decision #1 and not a bug in your code. Mention it in the PR. After N1 and
-N2 are merged, J48's CV ROC-AUC should be ≈ 0.73.
+N2 are merged, J48's CV ROC-AUC on `train.arff` is 0.708 (0.731 on all cleaned rows; see the status update at the top).
 **PR:** paste `results.csv`. Say which numbers changed once you re-ran on Nhi's cleaned files.
 
 ### U2 · Choose J48's options · due **Fri Oct 24** · branch `feat/j48-options`
@@ -288,7 +308,7 @@ included `J48 -M 50` as a preview (`docs/screening.md`). Choosing and *justifyin
 
 **Expected:** a small, real gain, not a big jump. In the M1 screening (raw data), `-M 50` moved ROC-AUC from 0.706 to
 0.715 (significant) and halved the build time. Ignore the 0.78 from the scikit-learn feasibility run: Weka's J48 behaves
-differently. On the cleaned data the numbers start higher (≈ 0.73, because of `pdays`). The point of U2 is a
+differently. On the cleaned `train.arff` default J48 scores 0.708 ROC-AUC (0.731 on all rows, because of `pdays`). The point of U2 is a
 **justified** choice, not a record score.
 **Done when:** `evaluate` shows the tuned J48, and `decisions.md` has the grid and the choice.
 
@@ -311,6 +331,9 @@ of each method describes its output file.
 **Depends on:** Tin's `CostConfig` (one place for the cost of a call and the value of a subscription). The numbers stay
 placeholders until the M3 cost meeting.
 **Steps**
+0. Get the trained model and its probabilities from `Evaluator.evaluateOnTest(...)`: it returns a `HoldoutResult`
+   with `.model` (already trained on the whole train file) and `.pYes` (one probability of "yes" per test row, in file
+   order). Don't train the model again, so the curves use the same fit as `results.csv`.
 1. `liftCurve`: write `output/lift_<MODEL>.csv` for k = 5%, 10%, …, 100%, with the share of all `yes` rows found and the
    lift.
 2. `profitCurve`: write `output/profit_<MODEL>.csv` and print the best k.

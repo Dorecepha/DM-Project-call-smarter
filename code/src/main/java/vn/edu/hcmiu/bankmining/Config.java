@@ -17,6 +17,10 @@ public final class Config {
     /** Name of the class (target) attribute. Always look it up by name, never assume "last". */
     public static final String CLASS_ATTRIBUTE = "y";
 
+    /** The class value we predict and rank by ("will subscribe"). Precision, recall, F1, ROC-AUC
+     *  and PR-AUC are always reported for this value. */
+    public static final String POSITIVE_CLASS = "yes";
+
     /** Field separator of the raw UCI CSV. */
     public static final String RAW_CSV_SEPARATOR = ";";
 

@@ -64,12 +64,11 @@ public final class Preprocessor {
     }
 
     /**
-     * Applies the fixed, row-by-row cleaning rules. Currently returns the data unchanged.
-     *
-     * <p>TODO(Nhi): implement the rules below and call them here in the order of decisions.md #11
-     * (decided): remove duplicates FIRST, on the raw rows, while {@code duration} still tells
-     * different calls apart (after dropping it, 1,784 rows look like duplicates instead of 12);
-     * always before the split. Expected result: 41,176 rows x 20 attributes (docs/data-contract.md).
+     * Applies the fixed, row-by-row cleaning rules in the order of decisions.md #11: duplicates
+     * are removed FIRST, on the raw rows, while {@code duration} still tells different calls
+     * apart (after dropping it, 1,784 rows would look like duplicates instead of 12). The split
+     * comes after this method. Result on the UCI file: 41,176 rows x 20 attributes
+     * (docs/data-contract.md).
      */
     public static Instances applyCleaningRules(Instances data) throws Exception {
         Instances out = data;
@@ -82,59 +81,45 @@ public final class Preprocessor {
     }
 
     /**
-     * TODO(Nhi): remove the {@code duration} attribute (decisions.md #1, already decided).
-     * It is only known after the call, so it fails the leakage test. Hint:
-     * {@code weka.filters.unsupervised.attribute.Remove} with {@code setAttributeIndices}, or
-     * {@code Instances.deleteAttributeAt(data.attribute("duration").index())}.
-     * The with-duration number for the leakage demo comes from the Weka Explorer on the raw
-     * ARFF (docs/plan.md, task N3), so no with-duration option is needed here.
+     * Removes the {@code duration} attribute (decisions.md #1). It is only known after the call,
+     * so it fails the leakage test. The with-duration numbers for the leakage demo come from the
+     * Weka Explorer (decisions.md #1), so no with-duration option is needed here.
+     *
+     * @throws IllegalArgumentException if there is no {@code duration} attribute: the input is
+     *         not the raw UCI schema, and silently skipping the rule could let the leak back in
      */
     static Instances dropDuration(Instances data) throws Exception {
         Instances out = new Instances(data);
-        Attribute durationAttr = out.attribute("duration");
-        if (durationAttr != null) {
-            out.deleteAttributeAt(durationAttr.index());
-        }
+        out.deleteAttributeAt(requireAttribute(out, "duration").index());
         return out;
     }
 
     /**
-     * <p>TODO(Nhi): delete this method and leave the comment in {@link #applyCleaningRules}
-     * that cites #2/#3, so a reader sees the decision was made on purpose.
-     */
-
-    /**
-     * TODO(Nhi): recode {@code pdays} (decisions.md #4, decided): every 999 becomes a missing
-     * value {@code ?}; {@code pdays} stays numeric (0&ndash;27). 999 means "no day count recorded",
-     * not a number of days. This only MARKS values as missing (a fixed per-row rule); filling
-     * them in would be imputation, which learns from data and is not allowed here.
-     * Hint: loop over the rows and call {@code Instance.setMissing(attrIndex)} where the value
-     * is 999. Expected: 39,661 missing values after duplicates are removed.
+     * Recodes {@code pdays} (decisions.md #4): every 999 becomes a missing value {@code ?} and
+     * {@code pdays} stays numeric (0&ndash;27). 999 means "no day count recorded", not a number
+     * of days. This only MARKS values as missing (a fixed per-row rule); filling them in would be
+     * imputation, which learns from the data and is not allowed here. Result on the UCI file:
+     * 39,661 missing values.
+     *
+     * @throws IllegalArgumentException if there is no {@code pdays} attribute
      */
     static Instances recodePdays(Instances data) throws Exception {
         Instances out = new Instances(data);
-        Attribute pdaysAttr = out.attribute("pdays");
-        if (pdaysAttr != null) {
-            int pdaysIdx = pdaysAttr.index();
-            for (int i = 0; i < out.numInstances(); i++) {
-                Instance row = out.instance(i);
-                if (!row.isMissing(pdaysIdx) && row.value(pdaysIdx) == 999.0) {
-                    row.setMissing(pdaysIdx);
-                }
+        int pdaysIdx = requireAttribute(out, "pdays").index();
+        for (int i = 0; i < out.numInstances(); i++) {
+            Instance row = out.instance(i);
+            if (!row.isMissing(pdaysIdx) && row.value(pdaysIdx) == 999.0) {
+                row.setMissing(pdaysIdx);
             }
         }
         return out;
     }
-    /**
-     * <p>TODO(Nhi): delete this method and leave the comment in {@link #applyCleaningRules}
-     * that cites #5.
-     */
 
     /**
-     * TODO(Nhi): remove exact duplicate rows (decisions.md #6, decided) on the raw rows, before
-     * dropping {@code duration} and before the split, so the same row cannot land in both train
-     * and test. Hint: compare {@code Instance.toString()} in a {@code HashSet<String>}; keep the
-     * first occurrence and print how many were removed (expected: 12).
+     * Removes exact duplicate rows (decisions.md #6), keeping the first copy. Runs on the raw
+     * rows, before {@code duration} is dropped and before the split, so the same row cannot land
+     * in both train and test. Two rows are equal when their ARFF text ({@code Instance.toString()})
+     * is equal. Prints how many rows were removed (12 on the UCI file).
      */
     static Instances removeDuplicates(Instances data) throws Exception {
         Instances out = new Instances(data, 0);
@@ -150,6 +135,16 @@ public final class Preprocessor {
         }
         System.out.println(removed + " duplicates removed");
         return out;
+    }
+
+    /** Looks up an attribute by name and fails with a clear message if it is missing. */
+    private static Attribute requireAttribute(Instances data, String name) {
+        Attribute a = data.attribute(name);
+        if (a == null) {
+            throw new IllegalArgumentException("Dataset '" + data.relationName()
+                    + "' has no attribute '" + name + "' (expected the raw UCI schema)");
+        }
+        return a;
     }
 
     /**
