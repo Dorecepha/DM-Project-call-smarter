@@ -10,9 +10,11 @@ import weka.core.converters.ConverterUtils.DataSource;
  * <p>Run from the repo root after building the jar (about 25 min on 6 threads):
  * <pre>
  * java -Xmx6g -cp code/target/bankmining.jar spikes/ExperimenterCheck.java code/data/processed/train.arff 6 &gt; eda/m2_experimenter_check.csv
+ * java -Xmx7g -cp code/target/bankmining.jar spikes/ExperimenterCheck.java code/data/processed/train.arff 7 step3 &gt; eda/m2_step3_check.csv
  * </pre>
+ * The {@code step3} mode compares the Step 3 candidates against the best J48 ({@code -U -M 50}) instead.
  * Columns: mean and sd over the 100 folds, and "v" / "*" = significantly better / worse than
- * J48 -C 0.25 -M 2 (two-tailed, alpha 0.05).
+ * the base (J48 -C 0.25 -M 2, or J48 -U -M 50 in step3 mode; two-tailed, alpha 0.05).
  *
  * <p>Re-implements Weka Experimenter: CrossValidationResultProducer (10 runs x 10 folds, Random(run))
  *  + ClassifierSplitEvaluator (class for IR = yes) + PairedCorrectedTTester (alpha 0.05, base J48). */
@@ -50,6 +52,17 @@ public class ExperimenterCheck {
   public static void main(String[] a) throws Exception {
     data = DataSource.read(a[0]); data.setClass(data.attribute("y")); yes = data.classAttribute().indexOfValue("yes");
     LinkedHashMap<String, Classifier> cfg = new LinkedHashMap<>();
+    String baseName = "J48 -C0.25 -M2";
+    if (a.length > 2 && a[2].equals("step3")) {
+      baseName = "J48 -U -M50";
+      J48 b = new J48(); b.setUnpruned(true); b.setMinNumObj(50); cfg.put(baseName, b);
+      for (int m : new int[]{100,200}) { J48 u = new J48(); u.setUnpruned(true); u.setMinNumObj(m); cfg.put("J48 -U -M"+m, u); }
+      cfg.put("J48 -C0.5 -M100", j48(0.5f,100));
+      cfg.put("J48 -C0.25 -M50", j48(0.25f,50));
+      cfg.put("Logistic", new Logistic());
+      cfg.put("RandomForest", new RandomForest());
+      for (String o : new String[]{"-M 25","-M 50","-M 100"}) { RandomForest r = new RandomForest(); r.setOptions(Utils.splitOptions(o)); cfg.put("RandomForest "+o, r); }
+    } else {
     cfg.put("J48 -C0.25 -M2", j48(0.25f,2));                                     // U2 grid (Nhu)
     for (int m : new int[]{5,10,25,50,100}) cfg.put("J48 -C0.25 -M"+m, j48(0.25f,m));
     for (float c : new float[]{0.1f,0.5f}) for (int m : new int[]{2,50}) cfg.put("J48 -C"+c+" -M"+m, j48(c,m));
@@ -57,12 +70,13 @@ public class ExperimenterCheck {
     for (int m : new int[]{25,50,100,200}) { J48 u = new J48(); u.setUnpruned(true); u.setMinNumObj(m); cfg.put("J48 -U -M"+m, u); }
     cfg.put("ZeroR", new ZeroR()); cfg.put("NaiveBayes", new NaiveBayes()); cfg.put("Logistic", new Logistic());   // U3 screening
     cfg.put("RandomForest", new RandomForest());
+    }
     ExecutorService ex = Executors.newFixedThreadPool(Integer.parseInt(a[1]));
     LinkedHashMap<String, Future<double[][]>> fut = new LinkedHashMap<>();
     for (var e : cfg.entrySet()) fut.put(e.getKey(), ex.submit(() -> run(e.getKey(), e.getValue())));
     LinkedHashMap<String, double[][]> res = new LinkedHashMap<>(); for (var e : fut.entrySet()) res.put(e.getKey(), e.getValue().get());
     ex.shutdown();
-    double[][] base = res.get("J48 -C0.25 -M2");
+    double[][] base = res.get(baseName);
     System.out.println("model,"+String.join(",", Arrays.stream(M).map(x->x+"_mean,"+x+"_sd,"+x+"_sig").toArray(String[]::new)));
     for (var e : res.entrySet()) { StringBuilder sb = new StringBuilder(e.getKey());
       for (int i = 0; i < M.length; i++) sb.append(String.format(Locale.ROOT, ",%.4f,%.4f,%s", mean(e.getValue()[i]), sd(e.getValue()[i]), sig(e.getValue()[i], base[i])));

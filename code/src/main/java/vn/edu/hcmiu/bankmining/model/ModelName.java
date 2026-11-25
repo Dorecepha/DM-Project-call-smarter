@@ -9,13 +9,13 @@ import java.util.Locale;
  */
 public enum ModelName {
 
-    /** Step 2: J48 decision tree. */
+    /** Step 2: J48 decision tree (decisions.md #13). */
     DECISIONTREE,
 
-    /** Step 3: second classifier. TODO(Tin): rename once the algorithm is chosen (e.g. RANDOMFOREST). */
-    STEP3_MODEL,
+    /** Step 3: random forest, the second classifier (decisions.md #14). */
+    RANDOMFOREST,
 
-    /** Step 3: cost-sensitive learning. TODO(Tin): confirm final name. */
+    /** Step 3: cost-sensitive random forest (decisions.md #15, #16). */
     COSTSENSITIVE;
 
     /** Parses a {@code --model} argument (case-insensitive) with a helpful error. */

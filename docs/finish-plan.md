@@ -13,6 +13,10 @@ honestly who did what (Nhi: N1–N3; Nhu: U1–U3), and **all three** must be ab
 
 ---
 
+> **Progress 2026-11-26 (evening):** A1–A3, A5, A6 and A8 are done. Decisions #13–#16 are DECIDED (J48 `-U -M 50`;
+> RandomForest `-M 100`; cost-sensitive reweighting at 5 : 1; no money figures, the paper's contact-budget view), and
+> `DECISIONTREE`, `RANDOMFOREST` and `COSTSENSITIVE` all train and evaluate. Left in Week A: A7 (`Evaluator.evaluate`).
+
 ## 1. Where we are (2026-11-26)
 
 | Rubric part (brief) | Points | Status |

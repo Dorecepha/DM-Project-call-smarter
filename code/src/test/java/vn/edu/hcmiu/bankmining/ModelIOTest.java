@@ -25,7 +25,7 @@ class ModelIOTest {
         Instances all = DataLoader.loadCsv(PathUtil.requireFile("data/raw/bank-additional-full.csv"));
         Instances small = new Instances(all, 0, 2000);
 
-        Classifier model = ModelFactory.create(ModelName.DECISIONTREE);
+        Classifier model = ModelFactory.create(ModelName.DECISIONTREE, small);
         model.buildClassifier(small);
         Path file = ModelIO.save(model, dir, ModelName.DECISIONTREE);
 

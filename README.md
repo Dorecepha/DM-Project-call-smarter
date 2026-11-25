@@ -44,6 +44,9 @@ java -jar bankmining.jar --help
 
 - All path arguments accept **absolute or relative** paths (relative to the current working directory).
 - `preprocess` writes `<dir>/train.arff` and `<dir>/test.arff` (stratified, seed `Config.SEED`).
+- `--model` is one of `DECISIONTREE` (Step 2: J48 `-U -M 50`), `RANDOMFOREST` (Step 3: random forest `-M 100`) and
+  `COSTSENSITIVE` (Step 3: the forest with cost-sensitive reweighting, missed subscriber : wasted call = 5 : 1). The
+  choices and their evidence are in `docs/decisions.md` #13–#16.
 - `train` writes the binary model file `<out>/<MODEL>`, e.g. `output/DECISIONTREE`.
 - `evaluate` runs 10-fold CV on the train file and a train → test evaluation, for the chosen model and the ZeroR
   baseline, and writes `<out>/results.csv` (one row per model and setting; re-running replaces rows). Build and
