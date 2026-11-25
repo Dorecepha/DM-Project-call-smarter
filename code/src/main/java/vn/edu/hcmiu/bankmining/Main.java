@@ -42,7 +42,7 @@ public final class Main {
             "  java -jar bankmining.jar --help",
             "",
             "All paths may be absolute or relative to the current working directory.",
-            "Models: DECISIONTREE (J48), STEP3_MODEL, COSTSENSITIVE (Step 3, not implemented yet).",
+            "Models: DECISIONTREE (J48, Step 2), RANDOMFOREST and COSTSENSITIVE (Step 3).",
             "Model files are written to <out>/<MODEL>, e.g. output/DECISIONTREE.",
             "",
             "Exit codes: 0 ok, 1 error, 2 bad arguments, 3 not implemented yet.");
@@ -117,7 +117,7 @@ public final class Main {
         Path out = PathUtil.ensureDir(o.getOrDefault("out", Config.DEFAULT_OUTPUT_DIR));
 
         Instances train = DataLoader.loadArff(trainFile);
-        Classifier model = ModelFactory.create(name);
+        Classifier model = ModelFactory.create(name, train);
         long buildNanos = Evaluator.timeBuild(model, train);
         Path file = ModelIO.save(model, out, name);
         System.out.printf("Trained %s on %,d rows in %.1f ms -> %s%n",
@@ -135,7 +135,7 @@ public final class Main {
         Instances train = DataLoader.loadArff(trainFile);
         Instances test = DataLoader.loadArff(testFile);   // header check: Evaluator.evaluateOnTest
 
-        Classifier model = ModelFactory.create(name);
+        Classifier model = ModelFactory.create(name, train);
         EvalResult modelCv = Evaluator.crossValidate(name.name(), model, train, Evaluator.DEFAULT_FOLDS);
         HoldoutResult modelTest = Evaluator.evaluateOnTest(name.name(), model, train, test);
         // TODO(Nhu): U4 - call BusinessEval with modelTest.model (already trained on the whole
