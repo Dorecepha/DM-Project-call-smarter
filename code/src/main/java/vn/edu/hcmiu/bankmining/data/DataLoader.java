@@ -54,7 +54,7 @@ public final class DataLoader {
      */
     public static int positiveClassIndex(Instances data) {
         if (data.classIndex() < 0) {
-            setClass(data);
+            throw new IllegalArgumentException("Dataset '" + data.relationName() + "' has no class set");
         }
         int idx = data.classAttribute().indexOfValue(Config.POSITIVE_CLASS);
         if (idx < 0) {
@@ -66,11 +66,16 @@ public final class DataLoader {
 
     /** Sets the class index to the attribute named {@link Config#CLASS_ATTRIBUTE}. */
     public static void setClass(Instances data) {
-        Attribute cls = data.attribute(Config.CLASS_ATTRIBUTE);
-        if (cls == null) {
+        data.setClass(requireAttribute(data, Config.CLASS_ATTRIBUTE));
+    }
+
+    /** Looks up an attribute by name and fails with a clear message if it is missing. */
+    public static Attribute requireAttribute(Instances data, String name) {
+        Attribute a = data.attribute(name);
+        if (a == null) {
             throw new IllegalArgumentException("Dataset '" + data.relationName()
-                    + "' has no class attribute named '" + Config.CLASS_ATTRIBUTE + "'");
+                    + "' has no attribute named '" + name + "'");
         }
-        data.setClass(cls);
+        return a;
     }
 }

@@ -69,10 +69,10 @@ class EvaluatorTest {
     }
 
     @Test
-    void writeResultsWritesHeaderOnceAndAppendsRows(@TempDir Path tmpDir) throws Exception {
+    void writeResultsWritesHeaderOnceAndAddsNewRows(@TempDir Path tmpDir) throws Exception {
         List<EvalResult> results = Evaluator.baseline(smallTrain, smallTest);
-        Evaluator.writeResults(tmpDir, results.get(0));
-        Evaluator.writeResults(tmpDir, results.get(1));
+        Evaluator.writeResults(tmpDir, List.of(results.get(0)));
+        Evaluator.writeResults(tmpDir, List.of(results.get(1)));
 
         List<String> lines = Files.readAllLines(tmpDir.resolve(Evaluator.RESULTS_FILE));
         assertEquals(3, lines.size());
@@ -99,19 +99,13 @@ class EvaluatorTest {
         for (double p : h.pYes) {
             assertTrue(p >= 0.0 && p <= 1.0);
         }
-        int yes = smallTest.classAttribute().indexOfValue(Config.POSITIVE_CLASS);
+        int yes = DataLoader.positiveClassIndex(smallTest);
         assertEquals(h.model.distributionForInstance(smallTest.instance(0))[yes], h.pYes[0], 1e-12,
                 "pYes must come from the returned (already trained) model");
     }
 
     private static double noSharePercent(Instances data) {
         int no = data.classAttribute().indexOfValue("no");
-        int count = 0;
-        for (int i = 0; i < data.numInstances(); i++) {
-            if ((int) data.instance(i).classValue() == no) {
-                count++;
-            }
-        }
-        return 100.0 * count / data.numInstances();
+        return 100.0 * data.attributeStats(data.classIndex()).nominalCounts[no] / data.numInstances();
     }
 }

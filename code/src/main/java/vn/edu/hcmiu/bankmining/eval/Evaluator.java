@@ -88,9 +88,15 @@ public final class Evaluator {
      * Trains a fresh copy of {@code model} on the whole training file and evaluates it
      * on the separate test file. Besides the metrics, the result keeps the trained model and the
      * predicted probability of "yes" for each test row, for {@link BusinessEval}.
+     *
+     * @throws IllegalArgumentException if train and test do not have the same header
      */
     public static HoldoutResult evaluateOnTest(
             String modelName, Classifier model, Instances train, Instances test) throws Exception {
+        if (!train.equalHeaders(test)) {
+            throw new IllegalArgumentException(
+                    "Train and test headers do not match: " + train.equalHeadersMsg(test));
+        }
         Classifier copy = AbstractClassifier.makeCopy(model);
         long buildNanos = timeBuild(copy, train);
         long predictNanos = timePredict(copy, test);
@@ -121,11 +127,6 @@ public final class Evaluator {
         return List.of(cv, holdout);
     }
 
-    /** Writes one result row; see {@link #writeResults(Path, List)}. */
-    public static void writeResults(Path outDir, EvalResult result) throws Exception {
-        writeResults(outDir, List.of(result));
-    }
-
     /**
      * Writes result rows to {@code outDir/results.csv}. There is one row per (model, setting):
      * a row whose model and setting are already in the file replaces the old row in place, and
@@ -148,25 +149,19 @@ public final class Evaluator {
             }
             for (String line : lines.subList(1, lines.size())) {
                 if (!line.isBlank()) {
-                    rows.put(key(line), line);
+                    String[] f = line.split(",", 3);
+                    rows.put(f[0] + "," + f[1], line);
                 }
             }
         }
         for (EvalResult r : results) {
-            String line = r.toCsvRow();
-            rows.put(key(line), line);
+            rows.put(r.model + "," + r.setting, r.toCsvRow());
         }
 
         List<String> out = new ArrayList<>();
         out.add(EvalResult.CSV_HEADER);
         out.addAll(rows.values());
         Files.write(csv, out, StandardCharsets.UTF_8);
-    }
-
-    /** The first two CSV columns, model and setting, identify a row. */
-    private static String key(String csvRow) {
-        String[] f = csvRow.split(",", 3);
-        return f[0] + "," + (f.length > 1 ? f[1] : "");
     }
 
     private static EvalResult toResult(
