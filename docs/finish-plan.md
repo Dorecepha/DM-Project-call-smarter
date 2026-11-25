@@ -81,7 +81,7 @@ improve on that in another way (§4, decision #14).
 | 14 | Step 3 second classifier | Logistic (best PR-AUC 0.450, fast) · RandomForest tuned (0.770 at defaults, slow) · NaiveBayes (best recall 0.63, double-counts the economic indicators, #7) | Tin + team | Sun Nov 29 |
 | 15 | How cost-sensitive learning is done | `CostSensitiveClassifier` reweighting the training rows vs. `minimizeExpectedCost` (moves the decision threshold, keeps the ranking) | Tin + team | Sun Nov 29 |
 | 16 | Cost numbers | cost of one call vs. value of one subscription → cost matrix (FN : FP ratio); cite a source or state it as an assumption | team (cost meeting) | Sun Nov 29 |
-| 17 | Drift fix to try | train only on recent rows / weight recent rows / none (just report) | Tin + team | Sun Dec 6 |
+| 17 | Drift fix to try | sliding window of recent calls (the paper's rolling window, E2) / all past calls / none (just report) | Tin | after E2 runs |
 
 One meeting on **Sun Nov 29** covers #13–#16 (≈ 1 h). Tin brings the evidence for each option; the meeting notes go in
 `docs/meetings.md`.
@@ -112,10 +112,36 @@ One meeting on **Sun Nov 29** covers #13–#16 (≈ 1 h). Tin brings the evidenc
 | Task | Owner | Done when |
 |---|---|---|
 | B1 BusinessEval: `liftCurve`, `profitCurve`, `callList` from `HoldoutResult` (trained model + `pYes`), called from `evaluate` | Tin | `output/lift_*.csv`, `profit_*.csv`, `call_list_*.csv` for every model; lift at 10% clearly > 1 |
-| B2 DriftExperiment + `drift` command: random vs. chronological 80/20 split, plus the fix from #17 | Tin | `output/drift.csv` with 3 results; expected direction: ROC-AUC drops on the chronological split |
+| B2 DriftExperiment + `drift` command: random vs. chronological 80/20 split vs. the paper's rolling window (E2, §5b); the comparison answers #17 | Tin | `output/drift.csv`; expected direction: ROC-AUC drops on the chronological split, and the rolling window recovers part of it |
 | B3 **Freeze results**: one clean run of `preprocess` + `evaluate` for every model; commit nothing generated, but record the command and the git commit in `evaluation.tex` | Tin | `results.csv` final; numbers no longer change |
 | B4 `eda/03_results.ipynb`: metric bar chart, build/predict time chart, lift/gain curve, profit curve, drift chart → `report/figures/eval_*.pdf` | Tin | Restart & Run All clean; figures in `report/figures/` |
 | B5 Report drafts | Nhi: `preprocessing.tex` complete · Nhu: `models.tex` Step 2 + `evaluation.tex` Method section · Tin: `intro.tex`, `models.tex` Step 3 | each chapter compiles in `main.tex` |
+
+---
+
+## 5b. Strong-PC experiments (E1–E3) — run during Week B on the separate PC
+
+All three use Java 11 + Weka 3.8.6 core only, so the graded program does not change. On the strong PC:
+`git pull`, `cd code`, `mvnw -q package`, `run.bat preprocess --input data/raw/bank-additional-full.csv --out data/processed`,
+then run each command **from the repo root**. Commit only the CSV each one writes (in `eda/`). Use the thread count of
+that PC (16 below) and give Java most of its memory (`-Xmx`).
+
+| | Experiment | Why | Command | Output | Feeds |
+|---|---|---|---|---|---|
+| **E1** | **Nested CV** for the tuned J48 and RandomForest: the options are re-chosen inside every outer fold (inner 10-fold CV), and scored once on the outer fold | #13 and #14 chose options among many settings on the same CV, so those scores are slightly optimistic. Nested CV gives the honest estimate and shows whether the choice is stable (same option in most folds?) | `java -Xmx12g -cp code/target/bankmining.jar spikes/NestedCv.java code/data/processed/train.arff 16 > eda/m3_nested_cv.csv` (≈ 1,300 builds, ~30–60 min) | per outer fold: chosen option, inner and outer ROC-AUC, PR-AUC, recall | report the nested ROC-AUC next to the plain CV score in `evaluation.tex`; replace the optimism caveat in #13/#14 with the measured gap |
+| **E2** | **Time-ordered test as in Moro et al. (2014)**: rolling window of W = 20,000 consecutive calls, predict the next K = 10, slide, over the last L = 1,293 calls (U = 130 retrainings), for J48, RandomForest, COSTSENSITIVE and ZeroR. Plus the simple chronological 80/20 split | The random split mixes 2008 and 2010; a bank always predicts the future from the past. This is the paper's own "realistic" test (their AUC: LR 0.715, DT 0.757, SVM 0.767, NN 0.794), so it is the fairest comparison with the paper | part of task **B2**: `run.bat drift --input data/raw/bank-additional-full.csv --model <MODEL>` (graded code in `DriftExperiment`, written by Tin in Week B) | `output/drift.csv`: random 80/20 vs chronological 80/20 vs rolling window, ROC-AUC / PR-AUC / recall per model | the "Drift over time" section; decision **#17** becomes "is a sliding window of recent calls better than all past calls?" with this evidence |
+| **E3** | **Neural network** (`MultilayerPerceptron`, the paper's best model type) vs the Step 3 forest, 10 × 10-fold CV, corrected t-test, base = RandomForest `-M 100` | We chose RandomForest without trying the paper's winner, because it is too slow for the laptop. A grader may ask "why not a neural network?" | `java -Xmx16g -cp code/target/bankmining.jar spikes/ExperimenterCheck.java code/data/processed/train.arff 16 nn > eda/m3_nn_check.csv` (overnight, see notes) | ROC-AUC, PR-AUC, recall per network setting vs the forest and Logistic | if a network is **significantly** better on ROC-AUC or PR-AUC, revisit #14 (a decision for Tin, recorded before any code changes); otherwise one paragraph in `models.tex`: "we tested it, it did not beat the forest, and it is N× slower" |
+
+Notes:
+- Paper differences to state in the report: their data has 150 candidate features (22 used, several not public), runs to
+  2013 and used an ensemble of 7 networks; ours has the 20 public inputs and ends in Nov 2010. Compare the method and
+  the direction of the results, not the third decimal.
+- **Run times in the report come from one machine** (task B3, the freeze run). If the freeze runs on the strong PC,
+  say which PC in `evaluation.tex`.
+- Smoke tests on the laptop (2026-11-26, 4 threads) ran end to end: E1 on 1/20 of the rows in 23 s, E3 on 1/50 of
+  the rows in 17 min. The network's run time grows with the number of rows, so on the full `train.arff` expect E1
+  ≈ 30–60 min and **E3 ≈ 4–12 h even on 16 threads: start E3 overnight**, and start it first. The smoke-test numbers
+  themselves mean nothing (a few hundred rows). Add `sample=K` as the last argument to repeat a smoke test.
 
 ---
 

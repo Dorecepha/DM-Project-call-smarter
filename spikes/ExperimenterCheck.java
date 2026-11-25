@@ -1,6 +1,6 @@
 import java.nio.file.*; import java.util.*; import java.util.concurrent.*;
 import weka.classifiers.*; import weka.classifiers.trees.*; import weka.classifiers.bayes.NaiveBayes;
-import weka.classifiers.functions.Logistic; import weka.classifiers.rules.ZeroR; import weka.core.*;
+import weka.classifiers.functions.Logistic; import weka.classifiers.functions.MultilayerPerceptron; import weka.classifiers.rules.ZeroR; import weka.core.*;
 import weka.core.converters.ConverterUtils.DataSource;
 /**
  * M2 check (Tin, 2026-11-26): re-runs Nhu's U2 J48 grid and U3 screening without the GUI, plus the
@@ -13,6 +13,17 @@ import weka.core.converters.ConverterUtils.DataSource;
  * java -Xmx7g -cp code/target/bankmining.jar spikes/ExperimenterCheck.java code/data/processed/train.arff 7 step3 &gt; eda/m2_step3_check.csv
  * </pre>
  * The {@code step3} mode compares the Step 3 candidates against the best J48 ({@code -U -M 50}) instead.
+ *
+ * <p>The {@code nn} mode (strong-PC experiment E3, docs/finish-plan.md) compares Weka's
+ * MultilayerPerceptron, the model type that did best in Moro et al. (2014), against the Step 3
+ * forest (RandomForest {@code -M 100}, base) and Logistic. Several hours of CPU: run it on the
+ * strong PC, e.g. with 16 threads:
+ * <pre>
+ * java -Xmx16g -cp code/target/bankmining.jar spikes/ExperimenterCheck.java code/data/processed/train.arff 16 nn &gt; eda/m3_nn_check.csv
+ * </pre>
+ * MultilayerPerceptron normalises the inputs, turns nominal inputs into 0/1 columns and fills
+ * missing values itself, inside each fold, so it needs no change in Preprocessor.
+ * A 4th argument {@code sample=K} keeps 1/K of the rows (stratified) for a quick smoke test.
  * Columns: mean and sd over the 100 folds, and "v" / "*" = significantly better / worse than
  * the base (J48 -C 0.25 -M 2, or J48 -U -M 50 in step3 mode; two-tailed, alpha 0.05).
  *
@@ -53,7 +64,20 @@ public class ExperimenterCheck {
     data = DataSource.read(a[0]); data.setClass(data.attribute("y")); yes = data.classAttribute().indexOfValue("yes");
     LinkedHashMap<String, Classifier> cfg = new LinkedHashMap<>();
     String baseName = "J48 -C0.25 -M2";
-    if (a.length > 2 && a[2].equals("step3")) {
+    if (a.length > 3 && a[3].startsWith("sample=")) {
+      int k = Integer.parseInt(a[3].substring(7)); data.randomize(new Random(1)); data.stratify(k); data = data.testCV(k, 0);
+    }
+    if (a.length > 2 && a[2].equals("nn")) {
+      baseName = "RandomForest -M 100";
+      RandomForest b = new RandomForest(); b.setOptions(Utils.splitOptions("-M 100")); cfg.put(baseName, b);
+      cfg.put("Logistic", new Logistic());
+      // -H hidden nodes ("a" = (inputs + classes) / 2), -N epochs, -V % of rows held out for early stopping,
+      // -E stop after that many epochs without improvement on them, -D decay the learning rate.
+      for (String o : new String[]{"-H a -N 500", "-H 4 -N 500", "-H 8 -N 500", "-H 8 -N 2000 -V 10 -E 20",
+                                   "-H a -N 2000 -V 10 -E 20 -D", "-H 16,8 -N 2000 -V 10 -E 20"}) {
+        MultilayerPerceptron n = new MultilayerPerceptron(); n.setOptions(Utils.splitOptions(o + " -S 1")); cfg.put("MLP " + o, n);
+      }
+    } else if (a.length > 2 && a[2].equals("step3")) {
       baseName = "J48 -U -M50";
       J48 b = new J48(); b.setUnpruned(true); b.setMinNumObj(50); cfg.put(baseName, b);
       for (int m : new int[]{100,200}) { J48 u = new J48(); u.setUnpruned(true); u.setMinNumObj(m); cfg.put("J48 -U -M"+m, u); }
