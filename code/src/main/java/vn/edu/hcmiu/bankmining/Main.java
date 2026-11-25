@@ -133,11 +133,7 @@ public final class Main {
         Path out = PathUtil.ensureDir(o.getOrDefault("out", Config.DEFAULT_OUTPUT_DIR));
 
         Instances train = DataLoader.loadArff(trainFile);
-        Instances test = DataLoader.loadArff(testFile);
-        if (!train.equalHeaders(test)) {
-            throw new IllegalArgumentException(
-                    "Train and test headers do not match: " + train.equalHeadersMsg(test));
-        }
+        Instances test = DataLoader.loadArff(testFile);   // header check: Evaluator.evaluateOnTest
 
         Classifier model = ModelFactory.create(name);
         EvalResult modelCv = Evaluator.crossValidate(name.name(), model, train, Evaluator.DEFAULT_FOLDS);
@@ -247,16 +243,10 @@ public final class Main {
     }
 
     private static double yesRate(Instances d) {
-        int yes = DataLoader.positiveClassIndex(d);
         if (d.numInstances() == 0) {
             return Double.NaN;
         }
-        int n = 0;
-        for (int i = 0; i < d.numInstances(); i++) {
-            if ((int) d.instance(i).classValue() == yes) {
-                n++;
-            }
-        }
-        return 100.0 * n / d.numInstances();
+        int yes = DataLoader.positiveClassIndex(d);
+        return 100.0 * d.attributeStats(d.classIndex()).nominalCounts[yes] / d.numInstances();
     }
 }

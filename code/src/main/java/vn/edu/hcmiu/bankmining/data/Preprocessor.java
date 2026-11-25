@@ -9,7 +9,6 @@ import java.util.Random;
 import java.util.Set;
 
 import vn.edu.hcmiu.bankmining.Config;
-import weka.core.Attribute;
 import weka.core.Instance;
 import weka.core.Instances;
 
@@ -90,7 +89,7 @@ public final class Preprocessor {
      */
     static Instances dropDuration(Instances data) throws Exception {
         Instances out = new Instances(data);
-        out.deleteAttributeAt(requireAttribute(out, "duration").index());
+        out.deleteAttributeAt(DataLoader.requireAttribute(out, "duration").index());
         return out;
     }
 
@@ -105,7 +104,7 @@ public final class Preprocessor {
      */
     static Instances recodePdays(Instances data) throws Exception {
         Instances out = new Instances(data);
-        int pdaysIdx = requireAttribute(out, "pdays").index();
+        int pdaysIdx = DataLoader.requireAttribute(out, "pdays").index();
         for (int i = 0; i < out.numInstances(); i++) {
             Instance row = out.instance(i);
             if (!row.isMissing(pdaysIdx) && row.value(pdaysIdx) == 999.0) {
@@ -135,16 +134,6 @@ public final class Preprocessor {
         }
         System.out.println(removed + " duplicates removed");
         return out;
-    }
-
-    /** Looks up an attribute by name and fails with a clear message if it is missing. */
-    private static Attribute requireAttribute(Instances data, String name) {
-        Attribute a = data.attribute(name);
-        if (a == null) {
-            throw new IllegalArgumentException("Dataset '" + data.relationName()
-                    + "' has no attribute '" + name + "' (expected the raw UCI schema)");
-        }
-        return a;
     }
 
     /**
