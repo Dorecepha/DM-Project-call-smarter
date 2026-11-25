@@ -8,6 +8,9 @@ in `docs/data-contract.md` is frozen. Tin did Nhu's M1 items: the classifier scr
 Java CV spike is `spikes/CvSpike.java`. From now on the job is to **turn the decisions into Java (M2)**, **write them up (M3)**
 and **present them (M4)**.
 
+> **2026-11-26: the remaining work, owners and dates are in [`finish-plan.md`](finish-plan.md).** The cards below stay
+> as the detailed instructions; their dates are replaced by the finish plan.
+
 ### Status update 2026-11-23 (Tin)
 - **Merged:** N1 + N2 (`Preprocessor`: dedup → drop `duration` → `pdays` 999 → `?`), N3 (Weka leakage numbers in
   decisions.md #1) and U1 (`Evaluator`, `evaluate` command). `preprocess` matches `data-contract.md` exactly:

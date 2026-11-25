@@ -1,0 +1,144 @@
+# Finish plan — from M2 to submission
+
+Written 2026-11-26 by Tin. Replaces the dates in `docs/plan.md` (that file keeps the task cards and their details).
+The deadline is set by the lab instructor and is at least three weeks away. The weeks below assume a deadline around
+**Dec 17**: if the real date is different, shift the weeks, not the order.
+
+**Who does what from now on.** Tin writes **all remaining code**: Step 3, cost-sensitive learning, BusinessEval, the drift
+experiment, the result figures and the final runs. Nhi and Nhu write their report chapters and slides, and take part in
+the decision meetings. Data-mining choices are still made as a team and recorded in `docs/decisions.md` **before** they
+are implemented.
+
+---
+
+## 1. Where we are (2026-11-26)
+
+| Rubric part (brief) | Points | Status |
+|---|---|---|
+| Step 1 — cleaning (15) + analysis (5) | 20 | **Code done** (N1–N3 merged; `preprocess` matches `data-contract.md` exactly). Chapter not written. |
+| Step 2 — classifier with Weka, ARFF input | 20 | J48 + `evaluate` done (U1). **J48 options need a second look** (§2). Chapter not written. |
+| Step 3 — another algorithm / improvement | 20 | Not started (screening evidence exists: `docs/screening.md`, M1 + after cleaning). |
+| Step 4 — 10-fold CV, run times, remarks, report | 20 | CV + build/predict times + `results.csv` done. BusinessEval, drift, figures and chapters not done. |
+| Collaboration + presentation | 20 | Kick-off slides only. Final slides, contributions table and rehearsals not done. |
+
+Open PRs: `feat/j48-options` (U2, Nhu), `docs/screening-after` (U3, Nhu), `chore/simplify-eval` (Tin, refactor, not pushed).
+
+---
+
+## 2. Finding that changes Step 2 (read before the U2 PR is merged)
+
+Tin re-ran Nhu's U2 grid and U3 screening with the Weka API (`spikes/ExperimenterCheck.java`, same folds as the
+Experimenter: 10 runs × 10 folds, seeds 1–10, corrected paired t-test, base `J48 -C 0.25 -M 2`).
+**Every number in Nhu's U2 row and U3 table reproduces exactly**, so her runs are correct.
+
+The run also covered the options the U2 card listed but the GUI run skipped (`-C 0.1 / 0.5`), and the unpruned tree.
+They change the conclusion (full table: `eda/m2_experimenter_check.csv`; train.arff only, test.arff untouched):
+
+| J48 options | ROC-AUC | PR-AUC | Recall (yes) | Leaves |
+|---|---|---|---|---|
+| `-C 0.25 -M 2` (default) | 0.712 | 0.343 | 0.228 | 193 |
+| `-C 0.25 -M 50` (U2 choice) | 0.705 | 0.345 | 0.224 | 12 |
+| `-C 0.1 -M 50` | 0.705 | 0.345 | 0.225 | 9 |
+| `-C 0.5 -M 25` | 0.760 v | 0.409 v | 0.256 v | 107 |
+| `-C 0.5 -M 100` | 0.760 v | 0.399 v | 0.227 | 21 |
+| `-U -M 50` (unpruned) | **0.793 v** | **0.433 v** | 0.248 v | 155 |
+| `-U -M 100` | 0.791 v | 0.419 v | 0.229 | 54 |
+| `-U -M 200` | 0.788 v | 0.410 v | 0.251 v | 26 |
+| *Logistic (for comparison)* | *0.791 v* | *0.450 v* | *0.225* | — |
+
+What it means:
+- **Pruning is what hurts J48's ranking here.** With `-C 0.25` the pruned tree collapses to a few leaves, so many
+  clients get the same probability of "yes" and the ranking is coarse. Less pruning (`-C 0.5`) or no pruning (`-U`)
+  with large leaves (`-M` ≥ 50, which already prevents tiny overfitted leaves) ranks clients much better.
+- An unpruned J48 with `-M 100`–`200` ranks **as well as Logistic** with 26–54 leaves, which is still a readable tree.
+- Caveat for the report: we chose among ~20 settings using the same CV, so the best CV score is slightly optimistic.
+  The test file, used once at the end, gives the honest number.
+
+**Action (U2 follow-up, Nhu leads, team decides):** reopen decisions.md #13. Suggested options to discuss:
+(a) keep `-C 0.25 -M 50` (smallest tree), (b) `-U -M 100` (Logistic-level ranking, 54 leaves),
+(c) `-U -M 50` (best ROC/PR-AUC, 155 leaves). Rule from the card: best ROC-AUC, and among settings that are not
+significantly different, the simpler tree. Nhu re-runs the chosen comparison in the Experimenter GUI so she can
+defend it, updates row #13 (grid table incl. PR-AUC and recall, the skipped `-C` values, and the caveat above) and
+`ModelFactory.decisionTree()`. Move the `test` numbers out of row #13: they belong in the evaluation chapter, not in
+the evidence for a choice.
+
+**Consequence for Step 3.** "Logistic beats J48" was the expected Step 3 story. If J48 is tuned to 0.79, Step 3 has to
+improve on that in another way (§4, decision #14).
+
+---
+
+## 3. Decisions to make (new rows in `decisions.md`, all OPEN)
+
+| # | Decision | Options (evidence) | Who decides | When |
+|---|---|---|---|---|
+| 13 | J48 options (revisit) | see §2 | Nhu + team | Sun Nov 29 |
+| 14 | Step 3 second classifier | Logistic (best PR-AUC 0.450, fast) · RandomForest tuned (0.770 at defaults, slow) · NaiveBayes (best recall 0.63, double-counts the economic indicators, #7) | Tin + team | Sun Nov 29 |
+| 15 | How cost-sensitive learning is done | `CostSensitiveClassifier` reweighting the training rows vs. `minimizeExpectedCost` (moves the decision threshold, keeps the ranking) | Tin + team | Sun Nov 29 |
+| 16 | Cost numbers | cost of one call vs. value of one subscription → cost matrix (FN : FP ratio); cite a source or state it as an assumption | team (cost meeting) | Sun Nov 29 |
+| 17 | Drift fix to try | train only on recent rows / weight recent rows / none (just report) | Tin + team | Sun Dec 6 |
+
+One meeting on **Sun Nov 29** covers #13–#16 (≈ 1 h). Tin brings the evidence for each option; the meeting notes go in
+`docs/meetings.md`.
+
+---
+
+## 4. Week A — Nov 27 – Dec 3: finish the models (Step 2 + Step 3)
+
+| Task | Owner | Done when |
+|---|---|---|
+| A1 Review U2/U3, merge U3 (`docs/screening-after`). Ask Nhu to add one caveat: the M1 table used all rows, so compare rankings, not the third decimal (J48 0.706 → 0.712 is mostly that). | Tin | U3 merged |
+| A2 Decision meeting #13–#16 (§3) | all | rows #13–#16 DECIDED, meeting logged |
+| A3 U2 follow-up: final J48 options in `ModelFactory` + row #13 | Nhu (Tin reviews) | `evaluate --model DECISIONTREE` shows the chosen options |
+| A4 Push and merge `chore/simplify-eval` | Tin (Nhu reviews) | merged |
+| A5 Step 3 model: final `ModelName` value (e.g. `LOGISTIC`), `ModelFactory` entry. Logistic handles the missing `pdays` itself inside each fold (its own `ReplaceMissingValues`), so no `Preprocessor` change. | Tin | `train` writes `output/<NAME>`; `evaluate` writes its rows |
+| A6 `CostConfig` (one place for the cost numbers) + `COSTSENSITIVE` entry wrapping the chosen base model | Tin | `evaluate --model COSTSENSITIVE` works; recall of yes rises at a known cost in precision |
+| A7 `Evaluator.evaluate(...)`: move the CV + test + ZeroR sequence out of `Main`, so Step 3 and the drift experiment reuse it | Tin | `Main.evaluate` only parses, calls and prints |
+| A8 Tests for each new model (small subset, as in `EvaluatorTest`) | Tin | `mvnw -q package` passes |
+
+**In parallel (no code), Nhi:** start `report/chapters/preprocessing.tex` now. Step 1 is final, and every number is in
+`decisions.md`, `data-contract.md` and the M1 figures (task N4 in `plan.md`). **Nhu:** start the Step 2 part of
+`models.tex` (how J48 works, gain ratio, pruning: §2 is a good story for "why pruning hurt here").
+
+---
+
+## 5. Week B — Dec 4 – 10: business view, drift, final numbers
+
+| Task | Owner | Done when |
+|---|---|---|
+| B1 BusinessEval: `liftCurve`, `profitCurve`, `callList` from `HoldoutResult` (trained model + `pYes`), called from `evaluate` | Tin | `output/lift_*.csv`, `profit_*.csv`, `call_list_*.csv` for every model; lift at 10% clearly > 1 |
+| B2 DriftExperiment + `drift` command: random vs. chronological 80/20 split, plus the fix from #17 | Tin | `output/drift.csv` with 3 results; expected direction: ROC-AUC drops on the chronological split |
+| B3 **Freeze results**: one clean run of `preprocess` + `evaluate` for every model; commit nothing generated, but record the command and the git commit in `evaluation.tex` | Tin | `results.csv` final; numbers no longer change |
+| B4 `eda/03_results.ipynb`: metric bar chart, build/predict time chart, lift/gain curve, profit curve, drift chart → `report/figures/eval_*.pdf` | Tin | Restart & Run All clean; figures in `report/figures/` |
+| B5 Report drafts | Nhi: `preprocessing.tex` complete · Nhu: `models.tex` Step 2 + `evaluation.tex` Method section · Tin: `intro.tex`, `models.tex` Step 3 | each chapter compiles in `main.tex` |
+
+---
+
+## 6. Week C — Dec 11 – 17: report, slides, submission
+
+| Task | Owner | Done when |
+|---|---|---|
+| C1 `evaluation.tex` Results, Run time, Business view, Discussion (uses B3/B4; mention the ceiling of 237 contradictory patterns, #6, and the drift) | Nhu | every number traceable to `results.csv` or a figure |
+| C2 `conclusion.tex` + **team contributions table** (collaboration is graded) + references | Tin | done |
+| C3 Final edit: one voice, consistent numbers, figures sized to the text column, references cited | Tin | PDF reviewed by all three |
+| C4 Slides `slides/final/` from the kick-off template: Step 1 (Nhi, ~4), Step 2 + 4 (Nhu, ~5), Step 3 + business + drift (Tin, ~5) | each owner | one deck, ≤ 15 min |
+| C5 Submission details: real IDs/names in `make_submission.*`, `cover.tex` (names, IDs, instructor), README team line, CODEOWNERS usernames | Tin | no `TODO(Tin)` left in those files |
+| C6 **Dry run on a clean machine**: unzip the submission, run with **JDK 11**, with absolute and relative paths, from a different working directory; check model files `DECISIONTREE`, Step 3 and cost-sensitive are written | Tin + Nhu | works without the repo |
+| C7 Rehearsal + Q&A drill: each person explains the whole pipeline (leakage rule, why not accuracy, what a fold is, build vs. predict time, why pruning hurt J48) | all | everyone answers without notes |
+
+**Buffer: Dec 18 → deadline.** Fixes only. Submit on Blackboard as soon as C6 passes; don't wait for the last day.
+
+---
+
+## 7. Risks and how we handle them
+
+- **Deadline / scope not confirmed.** The brief's overview mentions "one clustering/classification method and one
+  sequence mining method", but Steps 1–4 and the marks only cover classification. Tin asks the lab instructor this week
+  to confirm the deadline and that Steps 1–4 are the full scope.
+- **Report is the biggest open item** (all five chapters are still outlines). That is why Nhi and Nhu start writing in
+  Week A, not after the code.
+- **Run times are noisy.** The first CV fold includes JVM warm-up. In the report, compare times between models run on
+  the same machine in one session, and say so.
+- **Selection bias** from choosing J48 options among many settings with CV (§2): report the test-file number once, at
+  the end, as the honest estimate.
+- **If Week B slips**, drop in this order: the drift fix (keep the random vs. chronological comparison), the profit
+  curve (keep the lift curve), the call list.
