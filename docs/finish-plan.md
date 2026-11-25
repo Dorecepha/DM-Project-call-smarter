@@ -4,10 +4,12 @@ Written 2026-11-26 by Tin. Replaces the dates in `docs/plan.md` (that file keeps
 The deadline is set by the lab instructor and is at least three weeks away. The weeks below assume a deadline around
 **Dec 17**: if the real date is different, shift the weeks, not the order.
 
-**Who does what from now on.** Tin writes **all remaining code**: Step 3, cost-sensitive learning, BusinessEval, the drift
-experiment, the result figures and the final runs. Nhi and Nhu write their report chapters and slides, and take part in
-the decision meetings. Data-mining choices are still made as a team and recorded in `docs/decisions.md` **before** they
-are implemented.
+**Who does what from now on (updated 2026-11-26).** Tin does **all remaining work** — code, decisions #13–#17, report and
+slides — with an AI assistant. The owner columns below that name Nhi or Nhu are kept as the original split; Tin now does
+those tasks. Data-mining choices are still recorded in `docs/decisions.md` **before** they are implemented.
+Two things stay with the whole team because they are graded: the **contributions table** in `conclusion.tex` must say
+honestly who did what (Nhi: N1–N3; Nhu: U1–U3), and **all three** must be able to explain the whole pipeline in the Q&A
+(task C7).
 
 ---
 

@@ -119,3 +119,8 @@ Evaluated on cleaned `code/data/processed/train.arff` only (**32,941 rows**, `du
 2. **Default J48 gained slightly while `J48 -M 50` tied it on ranking.** Recoding `pdays = 999 → ?` nudged default J48 ROC-AUC from **0.706 → 0.712**, whereas `J48 -M 50` moved from **0.715 → 0.705** (no statistically significant difference from default J48 in ROC-AUC, PR-AUC, recall, or F1, while still significantly higher in precision `0.67` and accuracy `89.99%`, ~1.7× faster to train at `0.37 s`, and ~16× smaller in tree size — see decision #13).
 3. **NaiveBayes shifted strongly toward recall at the cost of precision and accuracy.** After `pdays = 999` became missing, NaiveBayes recall (`yes`) jumped from **0.539 → 0.63** (still the highest F1 at **0.429 v**), while precision fell (**0.383 → 0.33**), PR-AUC dipped (**0.406 → 0.384**), and accuracy dropped from **85.02% → 81.13%**, even though ROC-AUC stayed identical (**0.775**).
 4. **Logistic and RandomForest barely moved.** Logistic's metrics are virtually unchanged, and RandomForest remained third in ROC-AUC (**0.770**), nudged slightly ahead of NaiveBayes in PR-AUC (**0.391** vs **0.384**), and stayed by far the slowest model (`4.78 s` train, `0.163 s` test).
+
+> **Caveat (Tin, 2026-11-26).** The M1 table used all 41,188 rows; this one uses the 32,941 rows of `train.arff`. Compare
+> rankings and significance, not the third decimal: part of J48's 0.706 → 0.712 comes from the different rows, not only
+> from cleaning. On all 41,176 cleaned rows, default J48 reaches 0.731 (decisions.md #4). An independent re-run of this
+> table without the GUI reproduces every number (`spikes/ExperimenterCheck.java`, `eda/m2_experimenter_check.csv`).
