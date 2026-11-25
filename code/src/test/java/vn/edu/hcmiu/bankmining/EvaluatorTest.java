@@ -15,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 import vn.edu.hcmiu.bankmining.data.DataLoader;
 import vn.edu.hcmiu.bankmining.eval.EvalResult;
 import vn.edu.hcmiu.bankmining.eval.Evaluator;
+import vn.edu.hcmiu.bankmining.eval.HoldoutResult;
 import vn.edu.hcmiu.bankmining.util.PathUtil;
 import weka.classifiers.trees.J48;
 import weka.core.Instances;
@@ -78,6 +79,29 @@ class EvaluatorTest {
         assertEquals(EvalResult.CSV_HEADER, lines.get(0));
         assertEquals(results.get(0).toCsvRow(), lines.get(1));
         assertEquals(results.get(1).toCsvRow(), lines.get(2));
+    }
+
+    @Test
+    void writeResultsReplacesRowsWithTheSameModelAndSetting(@TempDir Path tmpDir) throws Exception {
+        List<EvalResult> results = Evaluator.baseline(smallTrain, smallTest);
+        Evaluator.writeResults(tmpDir, results);
+        Evaluator.writeResults(tmpDir, results);   // e.g. running evaluate twice
+
+        List<String> lines = Files.readAllLines(tmpDir.resolve(Evaluator.RESULTS_FILE));
+        assertEquals(3, lines.size(), "header + one row per (model, setting), no duplicates");
+    }
+
+    @Test
+    void evaluateOnTestKeepsTrainedModelAndOneProbabilityPerTestRow() throws Exception {
+        HoldoutResult h = Evaluator.evaluateOnTest("DECISIONTREE", new J48(), smallTrain, smallTest);
+
+        assertEquals(smallTest.numInstances(), h.pYes.length);
+        for (double p : h.pYes) {
+            assertTrue(p >= 0.0 && p <= 1.0);
+        }
+        int yes = smallTest.classAttribute().indexOfValue(Config.POSITIVE_CLASS);
+        assertEquals(h.model.distributionForInstance(smallTest.instance(0))[yes], h.pYes[0], 1e-12,
+                "pYes must come from the returned (already trained) model");
     }
 
     private static double noSharePercent(Instances data) {

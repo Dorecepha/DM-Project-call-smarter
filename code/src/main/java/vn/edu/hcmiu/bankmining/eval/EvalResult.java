@@ -2,7 +2,25 @@ package vn.edu.hcmiu.bankmining.eval;
 
 import java.util.Locale;
 
-public class EvalResult {
+/**
+ * One row of {@code output/results.csv}: the scores of one model in one setting.
+ *
+ * <p>Units, so the report tables and charts read the file correctly:
+ * <ul>
+ *   <li>{@code setting}: {@code cv10} (10-fold CV on the train file) or {@code test} (trained on
+ *       the whole train file, scored on the test file);</li>
+ *   <li>{@code rows}: rows that were scored (the train file for {@code cv10}, the test file for
+ *       {@code test});</li>
+ *   <li>{@code accuracy}: a <b>percentage</b> (0&ndash;100), as Weka prints it;</li>
+ *   <li>{@code precision_yes} &hellip; {@code pr_auc}: fractions (0&ndash;1) for the class
+ *       "yes". {@code NaN} means undefined, e.g. ZeroR never predicts "yes", so its precision
+ *       and F1 have no value;</li>
+ *   <li>{@code build_ms}, {@code predict_ms}: milliseconds. For {@code cv10} the mean per fold;
+ *       for {@code test} the time to build on the whole train file and to predict the whole
+ *       test file.</li>
+ * </ul>
+ */
+public final class EvalResult {
 
     public static final String CSV_HEADER =
         "model,setting,rows,accuracy,precision_yes,recall_yes,f1_yes,roc_auc,pr_auc,build_ms,predict_ms";

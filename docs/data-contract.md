@@ -38,7 +38,7 @@ Missing values: none as empty cells; categorical gaps are coded as the value `un
 
 > **AGREED at the kick-off (2026-10-18) — frozen.** Proposed by Tin (2026-10-16). Nhu's (Peer B) evaluation code depends
 > on this table: attribute names, types and the class attribute `y` must not change without a team message and a PR.
-> Until Nhi's M2 rules are merged, `preprocess` still outputs the raw schema. Evidence: `docs/decisions.md`, `eda/02_m1_analysis.ipynb`.
+> Implemented in `Preprocessor` (N1 + N2, merged 2026-11-23); `preprocess` output matches this table. Evidence: `docs/decisions.md`, `eda/02_m1_analysis.ipynb`.
 
 Rules, in this order (decisions.md #11): (1) remove 12 exact duplicate rows on the raw data (#6) → (2) drop `duration` (#1)
 → (3) `pdays = 999` → missing `?` (#4) → (4) stratified 80/20 split, seed `Config.SEED` (#8).

@@ -47,6 +47,23 @@ public final class DataLoader {
         saver.writeBatch();
     }
 
+    /**
+     * Index of {@link Config#POSITIVE_CLASS} ("yes") in the class attribute of {@code data}.
+     *
+     * @throws IllegalArgumentException if the class is not set or has no such value
+     */
+    public static int positiveClassIndex(Instances data) {
+        if (data.classIndex() < 0) {
+            setClass(data);
+        }
+        int idx = data.classAttribute().indexOfValue(Config.POSITIVE_CLASS);
+        if (idx < 0) {
+            throw new IllegalArgumentException("Class attribute '" + data.classAttribute().name()
+                    + "' has no value '" + Config.POSITIVE_CLASS + "'");
+        }
+        return idx;
+    }
+
     /** Sets the class index to the attribute named {@link Config#CLASS_ATTRIBUTE}. */
     public static void setClass(Instances data) {
         Attribute cls = data.attribute(Config.CLASS_ATTRIBUTE);
