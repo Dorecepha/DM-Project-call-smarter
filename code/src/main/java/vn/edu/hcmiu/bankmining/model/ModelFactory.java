@@ -36,15 +36,13 @@ public final class ModelFactory {
     }
 
     /**
-     * Step 2 model. Currently plain J48 with Weka defaults (-C 0.25 -M 2).
-     *
-     * <p>TODO(Nhu): choose and justify J48 options (confidence factor {@code setConfidenceFactor},
-     * min leaf size {@code setMinNumObj}, {@code setUnpruned}), e.g. by comparing a few values
-     * with 10-fold CV on the training file only. If any learned preprocessing is needed, wrap
-     * the tree here: {@code FilteredClassifier fc = new FilteredClassifier();
-     * fc.setFilter(...); fc.setClassifier(tree);}.
+     * Step 2 model: pruned J48 decision tree with minimum 50 instances per leaf
+     * ({@code -C 0.25 -M 50}, see {@code docs/decisions.md} #13).
      */
     static Classifier decisionTree() {
-        return new J48();
+        J48 tree = new J48();
+        tree.setConfidenceFactor(0.25f);
+        tree.setMinNumObj(50);
+        return tree;
     }
 }
