@@ -101,4 +101,21 @@ To get only the dataset, run `python eda/m1_screening.py --data-only`. It writes
 7. Copy the Analyse output into a new **"After cleaning"** table below and write 3–5 sentences on what changed.
 
 ## After cleaning (M2, Nhu — task U3)
-*To do.*
+
+Done by Nhu on 2026-11-25 using the Weka 3.8.6 Experimenter GUI (`CrossValidationResultProducer`, `ClassifierSplitEvaluator -C 2`, `PairedCorrectedTTester`, two-tailed, α = 0.05, baseline **J48**).
+Evaluated on cleaned `code/data/processed/train.arff` only (**32,941 rows**, `duration` dropped, 12 exact duplicates removed, `pdays = 999` recoded to `?`; `test.arff` untouched) using **10 runs × 10-fold stratified CV** (100 folds per model, 600 results total). Mean (± standard deviation); **v** = significantly better than J48, **\*** = significantly worse, blank = no significant difference.
+
+| Model | ROC-AUC | PR-AUC | Precision (yes) | Recall (yes) | F1 (yes) | Accuracy % | Train s | Test s |
+|---|---|---|---|---|---|---|---|---|
+| ZeroR | 0.500 ± 0.00 \* | 0.113 ± 0.00 \* | — | 0.00 \* | — | 88.73 \* | 0.002 | 0.001 |
+| **J48** (baseline) | 0.712 ± 0.02 | 0.343 ± 0.03 | 0.64 | 0.23 | 0.334 | 89.82 | 0.62 | 0.001 |
+| J48 `-M 50` | 0.705 ± 0.01 | 0.345 ± 0.02 | **0.67 v** | 0.22 | 0.335 | **89.99 v** | 0.37 | 0.001 |
+| NaiveBayes | 0.775 ± 0.01 **v** | 0.384 ± 0.02 **v** | 0.33 \* | **0.63 v** | **0.429 v** | 81.13 \* | 0.02 | 0.008 |
+| Logistic | **0.791 ± 0.01 v** | **0.450 ± 0.03 v** | 0.65 | 0.22 | 0.334 | 89.92 | 1.68 | 0.003 |
+| RandomForest | 0.770 ± 0.01 **v** | 0.391 ± 0.02 **v** | 0.51 \* | 0.28 **v** | 0.363 **v** | 88.90 \* | **4.78** | **0.163** |
+
+**What changed after cleaning:**
+1. **The overall ranking is unchanged.** Logistic still leads clearly in ROC-AUC (**0.791**, identical to M1) and PR-AUC (**0.450** vs 0.453), followed by NaiveBayes (**0.775**) and RandomForest (**0.770**), with all three still significantly outperforming J48 on both ranking metrics. Cleaning does not change the Step 3 candidate shortlist.
+2. **Default J48 gained slightly while `J48 -M 50` tied it on ranking.** Recoding `pdays = 999 → ?` nudged default J48 ROC-AUC from **0.706 → 0.712**, whereas `J48 -M 50` moved from **0.715 → 0.705** (no statistically significant difference from default J48 in ROC-AUC, PR-AUC, recall, or F1, while still significantly higher in precision `0.67` and accuracy `89.99%`, ~1.7× faster to train at `0.37 s`, and ~16× smaller in tree size — see decision #13).
+3. **NaiveBayes shifted strongly toward recall at the cost of precision and accuracy.** After `pdays = 999` became missing, NaiveBayes recall (`yes`) jumped from **0.539 → 0.63** (still the highest F1 at **0.429 v**), while precision fell (**0.383 → 0.33**), PR-AUC dipped (**0.406 → 0.384**), and accuracy dropped from **85.02% → 81.13%**, even though ROC-AUC stayed identical (**0.775**).
+4. **Logistic and RandomForest barely moved.** Logistic's metrics are virtually unchanged, and RandomForest remained third in ROC-AUC (**0.770**), nudged slightly ahead of NaiveBayes in PR-AUC (**0.391** vs **0.384**), and stayed by far the slowest model (`4.78 s` train, `0.163 s` test).
