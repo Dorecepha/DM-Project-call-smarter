@@ -15,7 +15,14 @@ honestly who did what (Nhi: N1–N3; Nhu: U1–U3), and **all three** must be ab
 
 > **Progress 2026-11-26 (evening):** A1–A3, A5, A6 and A8 are done. Decisions #13–#16 are DECIDED (J48 `-U -M 50`;
 > RandomForest `-M 100`; cost-sensitive reweighting at 5 : 1; no money figures, the paper's contact-budget view), and
-> `DECISIONTREE`, `RANDOMFOREST` and `COSTSENSITIVE` all train and evaluate. Left in Week A: A7 (`Evaluator.evaluate`).
+> `DECISIONTREE`, `RANDOMFOREST` and `COSTSENSITIVE` all train and evaluate.
+>
+> **Progress 2026-11-27:** A7, B1 (BusinessEval) and B2 (`drift` command, incl. the paper's rolling window = E2) are
+> done, with tests (22). First results on the laptop: calling the top 50% reaches ~80% of subscribers for all three
+> models (paper: 79%); J48 drift: random split 0.793 → chronological 0.657 → rolling window 0.744 (paper's DT: 0.757).
+> For J48 the sliding and expanding windows give identical predictions: its first split (`nr.employed`) isolates the
+> recent period, so older calls never reach those leaves (the "calendar" caveat of #7). The forest runs of E2 need the
+> strong PC (`dist/strong-pc/run_E2_drift.bat`). Next: B3 freeze, B4 figures, then the report.
 
 ## 1. Where we are (2026-11-26)
 
@@ -121,7 +128,11 @@ One meeting on **Sun Nov 29** covers #13–#16 (≈ 1 h). Tin brings the evidenc
 
 ## 5b. Strong-PC experiments (E1–E3) — run during Week B on the separate PC
 
-All three use Java 11 + Weka 3.8.6 core only, so the graded program does not change. On the strong PC:
+**Easiest way:** run `scripts/make_strongpc_bundle.sh` on the laptop. It builds `dist/strong-pc/` (≈ 37 MB: the jar
+with Weka inside, the cleaned data, the scripts, one `.bat` per experiment and a README). Copy that folder to the strong
+PC, which only needs Java 11+, run the `.bat` files there and bring back its `results/` folder.
+
+All three use Java 11 + Weka 3.8.6 core only, so the graded program does not change. Without the bundle, on the strong PC:
 `git pull`, `cd code`, `mvnw -q package`, `run.bat preprocess --input data/raw/bank-additional-full.csv --out data/processed`,
 then run each command **from the repo root**. Commit only the CSV each one writes (in `eda/`). Use the thread count of
 that PC (16 below) and give Java most of its memory (`-Xmx`).

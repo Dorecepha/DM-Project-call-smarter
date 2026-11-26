@@ -39,6 +39,7 @@ cd code
 java -jar bankmining.jar preprocess --input <raw.csv> --out <dir> [--test-ratio 0.2] [--seed 1]
 java -jar bankmining.jar train      --train <train.arff> --model DECISIONTREE [--out output]
 java -jar bankmining.jar evaluate   --train <train.arff> --test <test.arff> --model DECISIONTREE [--out output]
+java -jar bankmining.jar drift      --input <raw.csv> --model DECISIONTREE [--out output]
 java -jar bankmining.jar --help
 ```
 
@@ -50,7 +51,11 @@ java -jar bankmining.jar --help
 - `train` writes the binary model file `<out>/<MODEL>`, e.g. `output/DECISIONTREE`.
 - `evaluate` runs 10-fold CV on the train file and a train → test evaluation, for the chosen model and the ZeroR
   baseline, and writes `<out>/results.csv` (one row per model and setting; re-running replaces rows). Build and
-  prediction times are measured separately.
+  prediction times are measured separately. It also writes the business view of the test file (decisions.md #16):
+  `lift_<MODEL>.csv`, `cost_<MODEL>.csv`, `call_list_<MODEL>.csv` and one row in `business.csv`.
+- `drift` cleans the raw CSV without splitting it (rows stay in date order) and scores the model four ways: the random
+  80/20 split, a chronological 80/20 split, and the rolling-window test of Moro et al. (2014) with a sliding and an
+  expanding training window. Writes `<out>/drift.csv`.
 - Exit codes: `0` ok, `1` error, `2` bad arguments, `3` not implemented yet.
 
 ## Repository map
