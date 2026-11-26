@@ -121,7 +121,11 @@ One meeting on **Sun Nov 29** covers #13–#16 (≈ 1 h). Tin brings the evidenc
 
 ## 5b. Strong-PC experiments (E1–E3) — run during Week B on the separate PC
 
-All three use Java 11 + Weka 3.8.6 core only, so the graded program does not change. On the strong PC:
+**Easiest way:** run `scripts/make_strongpc_bundle.sh` on the laptop. It builds `dist/strong-pc/` (≈ 37 MB: the jar
+with Weka inside, the cleaned data, the scripts, one `.bat` per experiment and a README). Copy that folder to the strong
+PC, which only needs Java 11+, run the `.bat` files there and bring back its `results/` folder.
+
+All three use Java 11 + Weka 3.8.6 core only, so the graded program does not change. Without the bundle, on the strong PC:
 `git pull`, `cd code`, `mvnw -q package`, `run.bat preprocess --input data/raw/bank-additional-full.csv --out data/processed`,
 then run each command **from the repo root**. Commit only the CSV each one writes (in `eda/`). Use the thread count of
 that PC (16 below) and give Java most of its memory (`-Xmx`).
