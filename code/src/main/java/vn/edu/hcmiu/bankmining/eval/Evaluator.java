@@ -1,16 +1,13 @@
 package vn.edu.hcmiu.bankmining.eval;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 
 import vn.edu.hcmiu.bankmining.Config;
 import vn.edu.hcmiu.bankmining.data.DataLoader;
+import vn.edu.hcmiu.bankmining.util.CsvFiles;
 import weka.classifiers.AbstractClassifier;
 import weka.classifiers.Classifier;
 import weka.classifiers.Evaluation;
@@ -21,7 +18,7 @@ import weka.core.Instance;
 import weka.core.Instances;
 
 /**
- * Step 4: evaluation of one model.
+ * Step 4: evaluation of one model ({@link #evaluate} runs the whole protocol).
  *
  * <p>Build time and prediction time are measured separately using {@link #timeBuild}
  * and {@link #timePredict}.
@@ -127,44 +124,50 @@ public final class Evaluator {
         return List.of(cv, holdout);
     }
 
-    /**
-     * Writes result rows to {@code outDir/results.csv}. There is one row per (model, setting):
-     * a row whose model and setting are already in the file replaces the old row in place, and
-     * new rows are added at the end. So re-running {@code evaluate}, or running it once per
-     * model, never duplicates rows (ZeroR is written by every run, but stays two rows).
-     *
-     * @throws IllegalStateException if the file has a different header (an older column set);
-     *         delete or rename the old file and run again
-     */
-    public static void writeResults(Path outDir, List<EvalResult> results) throws Exception {
-        Files.createDirectories(outDir);
-        Path csv = outDir.resolve(RESULTS_FILE);
+    /** Everything one {@code evaluate} run produces for one model. */
+    public static final class Report {
+        /** Model cv10, model test, ZeroR cv10, ZeroR test: the rows for {@code results.csv}. */
+        public final List<EvalResult> rows;
+        /** The model trained on the whole train file and its test-row probabilities. */
+        public final HoldoutResult holdout;
 
-        Map<String, String> rows = new LinkedHashMap<>();   // key "model,setting" -> CSV row
-        if (Files.exists(csv) && Files.size(csv) > 0) {
-            List<String> lines = Files.readAllLines(csv, StandardCharsets.UTF_8);
-            if (!lines.get(0).equals(EvalResult.CSV_HEADER)) {
-                throw new IllegalStateException(csv + " has a different header than "
-                        + EvalResult.CSV_HEADER + "; delete or rename it and run again");
-            }
-            for (String line : lines.subList(1, lines.size())) {
-                if (!line.isBlank()) {
-                    String[] f = line.split(",", 3);
-                    rows.put(f[0] + "," + f[1], line);
-                }
-            }
+        Report(List<EvalResult> rows, HoldoutResult holdout) {
+            this.rows = rows;
+            this.holdout = holdout;
         }
-        for (EvalResult r : results) {
-            rows.put(r.model + "," + r.setting, r.toCsvRow());
-        }
-
-        List<String> out = new ArrayList<>();
-        out.add(EvalResult.CSV_HEADER);
-        out.addAll(rows.values());
-        Files.write(csv, out, StandardCharsets.UTF_8);
     }
 
-    private static EvalResult toResult(
+    /**
+     * The Step 4 protocol for one model: 10-fold CV on {@code train}, then train on all of
+     * {@code train} and score {@code test}, plus the ZeroR baseline both ways.
+     */
+    public static Report evaluate(String modelName, Classifier model, Instances train, Instances test)
+            throws Exception {
+        List<EvalResult> rows = new ArrayList<>();
+        rows.add(crossValidate(modelName, model, train, DEFAULT_FOLDS));
+        HoldoutResult holdout = evaluateOnTest(modelName, model, train, test);
+        rows.add(holdout.result);
+        rows.addAll(baseline(train, test));
+        return new Report(rows, holdout);
+    }
+
+    /**
+     * Writes result rows to {@code outDir/results.csv}, one row per (model, setting): a row whose
+     * model and setting are already in the file replaces the old row, so re-running
+     * {@code evaluate}, or running it once per model, never duplicates rows.
+     *
+     * @throws IllegalStateException if the file has a different header (an older column set)
+     */
+    public static void writeResults(Path outDir, List<EvalResult> results) throws Exception {
+        List<String> rows = new ArrayList<>();
+        for (EvalResult r : results) {
+            rows.add(r.toCsvRow());
+        }
+        CsvFiles.upsert(outDir.resolve(RESULTS_FILE), EvalResult.CSV_HEADER, rows, 2);
+    }
+
+    /** Turns a Weka {@link Evaluation} into one results row (also used by the drift experiment). */
+    static EvalResult toResult(
             String modelName,
             String setting,
             Instances header,

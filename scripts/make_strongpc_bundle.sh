@@ -49,6 +49,24 @@ write_bat run_E1_nested_cv.bat "E1 nested cross-validation, about 30-60 min" \
 write_bat run_E3_neural_net.bat "E3 neural network vs random forest, 10x10-fold CV: several hours, run overnight" \
   "spikes\\ExperimenterCheck.java data\\train.arff %THREADS% nn" m3_nn_check
 
+cat > "$OUT/run_E2_drift.bat" <<'BATEOF'
+@echo off
+rem E2 drift over time (random vs chronological split vs the paper's rolling window), all three models
+setlocal
+cd /d "%~dp0"
+if not exist results mkdir results
+java -version >nul 2>&1 || (echo Java 11 or newer is required: https://adoptium.net & exit /b 1)
+if not defined HEAP set HEAP=12g
+echo Started %DATE% %TIME% > results\m3_drift.time
+for %%M in (DECISIONTREE RANDOMFOREST COSTSENSITIVE) do (
+  echo Running drift for %%M ... see results\m3_drift_%%M.log
+  java -Xmx%HEAP% -jar bankmining.jar drift --input data\bank-additional-full.csv --model %%M --out results > results\m3_drift_%%M.log 2>&1
+  if errorlevel 1 (echo FAILED - see results\m3_drift_%%M.log & exit /b 1)
+)
+echo Finished %DATE% %TIME% >> results\m3_drift.time
+echo Done: results\drift.csv
+BATEOF
+
 SHA="$(sha256sum "$OUT/data/train.arff" | cut -d' ' -f1)"
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD)"
 cat > "$OUT/README.txt" <<EOF
@@ -62,6 +80,8 @@ Steps (Windows, double-click or run in a terminal in this folder):
   2. run_E3_neural_net.bat    the long one (several hours): start it first, e.g. overnight.
   3. run_E1_nested_cv.bat     ~30-60 min. Can run after E3, or at the same time if the PC has
                               many cores (then set THREADS to half the cores for each).
+  4. run_E2_drift.bat         ~30-90 min (the forests retrain 260 times each). Writes
+                              results\drift.csv. Can run next to E1 or E3.
   Each run uses all cores (THREADS = number of processors) and 12 GB of memory (HEAP).
   To change: in the terminal, e.g.  set THREADS=8  and  set HEAP=24g  before running the .bat.
   If a run stops with "OutOfMemoryError", raise HEAP; if the PC becomes unusable, lower THREADS.

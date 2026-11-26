@@ -2,8 +2,6 @@ package vn.edu.hcmiu.bankmining;
 
 import java.nio.file.Path;
 import java.util.HashMap;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -14,7 +12,9 @@ import vn.edu.hcmiu.bankmining.data.DataLoader;
 import vn.edu.hcmiu.bankmining.data.Preprocessor;
 import vn.edu.hcmiu.bankmining.eval.EvalResult;
 import vn.edu.hcmiu.bankmining.eval.Evaluator;
-import vn.edu.hcmiu.bankmining.eval.HoldoutResult;
+import vn.edu.hcmiu.bankmining.eval.BusinessEval;
+import vn.edu.hcmiu.bankmining.eval.DriftExperiment;
+import vn.edu.hcmiu.bankmining.model.CostConfig;
 import vn.edu.hcmiu.bankmining.model.ModelFactory;
 import vn.edu.hcmiu.bankmining.model.ModelIO;
 import vn.edu.hcmiu.bankmining.model.ModelName;
@@ -39,6 +39,7 @@ public final class Main {
             "  java -jar bankmining.jar preprocess --input <raw.csv> --out <dir> [--test-ratio 0.2] [--seed 1]",
             "  java -jar bankmining.jar train      --train <train.arff> --model DECISIONTREE [--out output]",
             "  java -jar bankmining.jar evaluate   --train <train.arff> --test <test.arff> --model DECISIONTREE [--out output]",
+            "  java -jar bankmining.jar drift      --input <raw.csv> --model DECISIONTREE [--out output]",
             "  java -jar bankmining.jar --help",
             "",
             "All paths may be absolute or relative to the current working directory.",
@@ -75,6 +76,8 @@ public final class Main {
                     return train(opts);
                 case "evaluate":
                     return evaluate(opts);
+                case "drift":
+                    return drift(opts);
                 default:
                     throw new UsageException("Unknown command '" + args[0] + "'");
             }
@@ -136,25 +139,41 @@ public final class Main {
         Instances test = DataLoader.loadArff(testFile);   // header check: Evaluator.evaluateOnTest
 
         Classifier model = ModelFactory.create(name, train);
-        EvalResult modelCv = Evaluator.crossValidate(name.name(), model, train, Evaluator.DEFAULT_FOLDS);
-        HoldoutResult modelTest = Evaluator.evaluateOnTest(name.name(), model, train, test);
-        // TODO(Nhu): U4 - call BusinessEval with modelTest.model (already trained on the whole
-        //  train file) and modelTest.pYes, so the lift/profit curves use the same fit as results.csv.
-
-        List<EvalResult> all = new ArrayList<>();
-        all.add(modelCv);
-        all.add(modelTest.result);
-        all.addAll(Evaluator.baseline(train, test));
-        Evaluator.writeResults(out, all);
-        for (EvalResult r : all) {
-            System.out.printf("=== %s (%s, %,d rows) ===%n", r.model, r.setting, r.rows);
-            System.out.printf("accuracy %.2f%% | P(yes) %.4f | R(yes) %.4f | F1(yes) %.4f | ROC-AUC %.4f | PR-AUC %.4f%n",
-                    r.accuracy, r.precisionYes, r.recallYes, r.f1Yes, r.rocAuc, r.prAuc);
-            System.out.printf("build %.2f ms | predict %.2f ms%n%s%n",
-                    r.buildMs, r.predictMs, r.confusionMatrix);
+        Evaluator.Report report = Evaluator.evaluate(name.name(), model, train, test);
+        Evaluator.writeResults(out, report.rows);
+        for (EvalResult r : report.rows) {
+            System.out.println(r.summary());
         }
         System.out.printf("Wrote %d rows (same model + setting rows are replaced) -> %s%n",
-                all.size(), out.resolve(Evaluator.RESULTS_FILE));
+                report.rows.size(), out.resolve(Evaluator.RESULTS_FILE));
+
+        // Business view on the test file, from the same trained model (decisions.md #16).
+        BusinessEval.Summary b = BusinessEval.run(name.name(), report.holdout.pYes, test, out);
+        System.out.printf("%nBusiness view (%s, %,d test clients, %,d subscribers):%n", name, b.clients, b.subscribers);
+        System.out.printf("  calling the top 10%% / 20%% / 50%% reaches %.1f%% / %.1f%% / %.1f%% of subscribers"
+                + " (random order: 10 / 20 / 50%%); lift at 10%% = %.2f; ALIFT = %.3f%n",
+                100 * b.reachedAt10, 100 * b.reachedAt20, 100 * b.reachedAt50, b.liftAt10, b.alift);
+        for (int k = 0; k < CostConfig.RATIO_SWEEP.length; k++) {
+            System.out.printf("  missed subscriber = %.0f wasted calls: cheapest is to call the top %.1f%%"
+                    + " (cost %.3f per client)%n", CostConfig.RATIO_SWEEP[k], 100 * b.bestShare[k], b.bestCost[k]);
+        }
+        System.out.println("  -> lift_" + name + ".csv, cost_" + name + ".csv, call_list_" + name + ".csv, "
+                + BusinessEval.SUMMARY_FILE + " in " + out);
+        return EXIT_OK;
+    }
+
+    private static int drift(Map<String, String> o) throws Exception {
+        allowOnly(o, "input", "model", "out");
+        Path input = PathUtil.requireFile(require(o, "input"));
+        ModelName name = parseModel(require(o, "model"));
+        Path out = PathUtil.ensureDir(o.getOrDefault("out", Config.DEFAULT_OUTPUT_DIR));
+
+        System.out.println("Reading " + input + " (cleaning rules, no split: rows stay in date order)");
+        Instances cleaned = Preprocessor.applyCleaningRules(DataLoader.loadCsv(input));
+        System.out.printf("Drift experiment for %s on %,d calls (the rolling schemes retrain %d times each)%n",
+                name, cleaned.numInstances(), (DriftExperiment.TEST_ROWS + DriftExperiment.STEP - 1) / DriftExperiment.STEP);
+        DriftExperiment.run(cleaned, name.name(), ModelFactory.create(name, cleaned), out);
+        System.out.println("Wrote " + out.resolve(DriftExperiment.DRIFT_FILE));
         return EXIT_OK;
     }
 

@@ -64,6 +64,16 @@ public final class EvalResult {
         this.confusionMatrix = confusionMatrix;
     }
 
+    /** Three lines for the console: name, the metrics, the times and the confusion matrix. */
+    public String summary() {
+        return String.format(Locale.ROOT,
+                "=== %s (%s, %,d rows) ===%n"
+                + "accuracy %.2f%% | P(yes) %.4f | R(yes) %.4f | F1(yes) %.4f | ROC-AUC %.4f | PR-AUC %.4f%n"
+                + "build %.2f ms | predict %.2f ms%n%s",
+                model, setting, rows, accuracy, precisionYes, recallYes, f1Yes, rocAuc, prAuc,
+                buildMs, predictMs, confusionMatrix);
+    }
+
     public String toCsvRow() {
         return String.format(Locale.ROOT,
             "%s,%s,%d,%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.2f,%.2f",
