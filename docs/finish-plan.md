@@ -166,9 +166,10 @@ which scores ROC-AUC 0.5 by construction.
   J48: `-U -M 50` chosen in 10 of 10 outer folds; nested ROC-AUC / PR-AUC 0.793 / 0.430 vs plain CV 0.793 / 0.433.
   RandomForest: nested 0.800 / 0.459 vs plain 0.798 / 0.461. All gaps are ≤ 0.003, within the noise of a 10-fold mean.
   The forest's inner CV picked `-M 200` (not in the #14 grid) in 9 of 10 folds and `-M 100` in 1, by margins of only
-  −0.0001 to +0.0012 ROC-AUC (the inner choice uses ROC-AUC only). **Open for Tin:** keep `-M 100` and note it in #14,
-  or test `-M 200` against `-M 100` in a 10 × 10 CV first (#13's rule picks the simpler model if both metrics tie;
-  switching would mean re-running the #15 cost check and E2). → #13, #14.
+  −0.0001 to +0.0012 ROC-AUC (the inner choice uses ROC-AUC only). Follow-up 10 × 10 CV on the laptop
+  (`eda/m3_rf_m_check.csv`, `spikes/ExperimenterCheck.java ... rfm`): `-M 200` ties `-M 100` on ROC-AUC (0.799) and
+  PR-AUC (0.459) but is significantly worse on recall (0.189) and F1 (0.296); `-M 400` is also significantly worse on
+  PR-AUC (0.456). **Tin kept `-M 100` (2026-11-28).** → #13, #14.
 - **E2, drift** (`eda/m3_drift.csv`): ROC-AUC drops on the chronological split (J48 0.793 → 0.657, RF 0.790 → 0.701,
   COSTSENSITIVE 0.793 → 0.696), and the rolling window recovers part of it (0.744 / 0.733–0.738 / 0.726–0.727), as
   expected. In the rolling test J48 is ahead of the forests by 0.006–0.018, but one set of 1,293 calls (standard

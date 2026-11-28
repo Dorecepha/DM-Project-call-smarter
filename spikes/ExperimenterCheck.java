@@ -23,6 +23,8 @@ import weka.core.converters.ConverterUtils.DataSource;
  * </pre>
  * MultilayerPerceptron normalises the inputs, turns nominal inputs into 0/1 columns and fills
  * missing values itself, inside each fold, so it needs no change in Preprocessor.
+ * The {@code rfm} mode (follow-up to E1) compares RandomForest {@code -M 200} and {@code -M 400} against
+ * {@code -M 100} (base): {@code ... train.arff 3 rfm > eda/m3_rf_m_check.csv}.
  * A 4th argument {@code sample=K} keeps 1/K of the rows (stratified) for a quick smoke test.
  * Columns: mean and sd over the 100 folds, and "v" / "*" = significantly better / worse than
  * the base (J48 -C 0.25 -M 2, or J48 -U -M 50 in step3 mode; two-tailed, alpha 0.05).
@@ -76,6 +78,12 @@ public class ExperimenterCheck {
       for (String o : new String[]{"-H a -N 500", "-H 4 -N 500", "-H 8 -N 500", "-H 8 -N 2000 -V 10 -E 20",
                                    "-H a -N 2000 -V 10 -E 20 -D", "-H 16,8 -N 2000 -V 10 -E 20"}) {
         MultilayerPerceptron n = new MultilayerPerceptron(); n.setOptions(Utils.splitOptions(o + " -S 1")); cfg.put("MLP " + o, n);
+      }
+    } else if (a.length > 2 && a[2].equals("rfm")) {
+      // Follow-up to E1 (nested CV preferred -M 200 in 9 of 10 outer folds): larger leaves than the #14 grid.
+      baseName = "RandomForest -M 100";
+      for (String o : new String[]{"-M 100", "-M 200", "-M 400"}) {
+        RandomForest r = new RandomForest(); r.setOptions(Utils.splitOptions(o)); cfg.put("RandomForest " + o, r);
       }
     } else if (a.length > 2 && a[2].equals("step3")) {
       baseName = "J48 -U -M50";
