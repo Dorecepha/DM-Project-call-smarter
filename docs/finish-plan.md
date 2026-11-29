@@ -170,7 +170,7 @@ which scores ROC-AUC 0.5 by construction.
   (`eda/m3_rf_m_check.csv`, `spikes/ExperimenterCheck.java ... rfm`): `-M 200` ties `-M 100` on ROC-AUC (0.799) and
   PR-AUC (0.459) but is significantly worse on recall (0.189) and F1 (0.296); `-M 400` is also significantly worse on
   PR-AUC (0.456). **Tin kept `-M 100` (2026-11-28).** → #13, #14.
-- **E2, drift** (`eda/m3_drift.csv`): ROC-AUC drops on the chronological split (J48 0.793 → 0.657, RF 0.790 → 0.701,
+- **E2, drift** (`eda/m3_drift.csv`): ROC-AUC drops on the chronological split (J48 0.793 → 0.657, RF 0.789 → 0.701,
   COSTSENSITIVE 0.793 → 0.696), and the rolling window recovers part of it (0.744 / 0.733–0.738 / 0.726–0.727), as
   expected. In the rolling test J48 is ahead of the forests by 0.006–0.018, but one set of 1,293 calls (standard
   error ≈ 0.014) cannot separate them. Sliding (last 20,000 calls) vs expanding (all past calls) differ by ≤ 0.006:
