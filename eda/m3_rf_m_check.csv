@@ -1,0 +1,4 @@
+model,roc_mean,roc_sd,roc_sig,prc_mean,prc_sd,prc_sig,prec_mean,prec_sd,prec_sig,rec_mean,rec_sd,rec_sig,f1_mean,f1_sd,f1_sig,acc_mean,acc_sd,acc_sig,leaves_mean,leaves_sd,leaves_sig
+RandomForest -M 100,0.7980,0.0139,,0.4608,0.0259,,0.6827,0.0430,,0.1983,0.0224,,0.3069,0.0294,,89.9296,0.2958,,NaN,NaN,
+RandomForest -M 200,0.7988,0.0136,,0.4594,0.0259,,0.6915,0.0439,,0.1888,0.0215,*,0.2961,0.0291,*,89.9120,0.2864,,NaN,NaN,
+RandomForest -M 400,0.7985,0.0135,,0.4558,0.0264,*,0.7067,0.0462,v,0.1727,0.0199,*,0.2772,0.0279,*,89.8725,0.2698,,NaN,NaN,

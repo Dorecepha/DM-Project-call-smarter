@@ -154,6 +154,36 @@ Notes:
   ≈ 30–60 min and **E3 ≈ 4–12 h even on 16 threads: start E3 overnight**, and start it first. The smoke-test numbers
   themselves mean nothing (a few hundred rows). Add `sample=K` as the last argument to repeat a smoke test.
 
+### Results (strong PC, 2026-11-27; bundle from commit 2bcf174)
+
+All three runs finished. The strong PC reproduces the laptop exactly: the J48 rows of E2 match the laptop's
+`output/drift.csv`, and the RF `-M 100` and Logistic rows of E3 match `eda/m2_step3_check.csv`, so both PCs used the
+same data and code. Wall-clock times from the `.time` files, **not for the report** (B3 gives the report's times):
+E3 8 h 47 min, E1 5 min 34 s (it ran next to E3), E2 20 min for all three models. The bundle's E2 skipped ZeroR,
+which scores ROC-AUC 0.5 by construction.
+
+- **E1, nested CV** (`eda/m3_nested_cv.csv`): the plain CV scores are not inflated by the option search.
+  J48: `-U -M 50` chosen in 10 of 10 outer folds; nested ROC-AUC / PR-AUC 0.793 / 0.430 vs plain CV 0.793 / 0.433.
+  RandomForest: nested 0.800 / 0.459 vs plain 0.798 / 0.461. All gaps are ≤ 0.003, within the noise of a 10-fold mean.
+  The forest's inner CV picked `-M 200` (not in the #14 grid) in 9 of 10 folds and `-M 100` in 1, by margins of only
+  −0.0001 to +0.0012 ROC-AUC (the inner choice uses ROC-AUC only). Follow-up 10 × 10 CV on the laptop
+  (`eda/m3_rf_m_check.csv`, `spikes/ExperimenterCheck.java ... rfm`): `-M 200` ties `-M 100` on ROC-AUC (0.799) and
+  PR-AUC (0.459) but is significantly worse on recall (0.189) and F1 (0.296); `-M 400` is also significantly worse on
+  PR-AUC (0.456). **Tin kept `-M 100` (2026-11-28).** → #13, #14.
+- **E2, drift** (`eda/m3_drift.csv`): ROC-AUC drops on the chronological split (J48 0.793 → 0.657, RF 0.790 → 0.701,
+  COSTSENSITIVE 0.793 → 0.696), and the rolling window recovers part of it (0.744 / 0.733–0.738 / 0.726–0.727), as
+  expected. In the rolling test J48 is ahead of the forests by 0.006–0.018, but one set of 1,293 calls (standard
+  error ≈ 0.014) cannot separate them. Sliding (last 20,000 calls) vs expanding (all past calls) differ by ≤ 0.006:
+  **#17 decided by Tin, 2026-11-28: no winner, report both.** Our best realistic AUC (0.744) is below the paper's DT
+  0.757 and NN 0.794 (they had 22 selected features, including some that are not public, and data up to 2013).
+  Recall, precision and accuracy at the 0.5 cut-off do not carry over between periods (yes-rate 6.4% → 30.8% → 50.0%).
+  → #17, the "Drift over time" section of `evaluation.tex`.
+- **E3, neural network** (`eda/m3_nn_check.csv`): no MultilayerPerceptron setting beats RF `-M 100`. All 6 are
+  significantly worse on ROC-AUC and PR-AUC; the best (`-H a -N 2000 -V 10 -E 20 -D`) scores 0.787 / 0.445 vs
+  0.798 / 0.461. Logistic is also significantly worse (0.791 / 0.450). #14 stands. In `models.tex`: "we tested the
+  paper's model type and it did not beat the forest". A speed comparison needs times from one machine and one
+  session (B3); do not quote the 8 h 47 min, which covers all 8 models × 100 folds.
+
 ---
 
 ## 6. Week C — Dec 11 – 17: report, slides, submission

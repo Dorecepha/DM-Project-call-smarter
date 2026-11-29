@@ -69,11 +69,59 @@ BATEOF
 
 SHA="$(sha256sum "$OUT/data/train.arff" | cut -d' ' -f1)"
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD)"
+if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
+  COMMIT="$COMMIT (with uncommitted changes: do not use this bundle for B3)"
+  echo "WARNING: uncommitted changes; the B3 freeze run must come from a clean commit"
+fi
+
+# B3 freeze run (finish-plan §5): the report's final numbers and run times, all from one machine and one commit.
+# Starts from the raw CSV, so it also checks that preprocess gives the same train.arff as on the laptop.
+cat > "$OUT/run_B3_freeze.bat" <<'BATEOF'
+@echo off
+rem B3 freeze run: preprocess, then train + evaluate + drift for every model, from one commit on one PC
+setlocal
+cd /d "%~dp0"
+java -version >nul 2>&1 || (echo Java 11 or newer is required: https://adoptium.net & exit /b 1)
+if not defined HEAP set HEAP=12g
+set OUT=results\freeze
+if exist %OUT% (echo %OUT% already exists: rename or delete it first & exit /b 1)
+mkdir %OUT%
+echo Close other programs: the run times in this run go into the report.
+echo bundle commit: @COMMIT@> %OUT%\machine.txt
+java -version 2>> %OUT%\machine.txt
+powershell -NoProfile -Command "Get-CimInstance Win32_Processor | ForEach-Object Name; 'logical processors: ' + $env:NUMBER_OF_PROCESSORS; 'RAM GB: ' + [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB)" >> %OUT%\machine.txt
+echo heap: %HEAP%>> %OUT%\machine.txt
+echo Started %DATE% %TIME% > %OUT%\freeze.time
+echo [1/4] preprocess
+java -Xmx%HEAP% -jar bankmining.jar preprocess --input data\bank-additional-full.csv --out %OUT%\data > %OUT%\preprocess.log 2>&1
+if errorlevel 1 (echo FAILED - see %OUT%\preprocess.log & exit /b 1)
+certutil -hashfile %OUT%\data\train.arff SHA256 >> %OUT%\machine.txt
+for %%M in (DECISIONTREE RANDOMFOREST COSTSENSITIVE) do (
+  echo [2/4] train %%M
+  java -Xmx%HEAP% -jar bankmining.jar train --train %OUT%\data\train.arff --model %%M --out %OUT% > %OUT%\train_%%M.log 2>&1
+  if errorlevel 1 (echo FAILED - see %OUT%\train_%%M.log & exit /b 1)
+)
+for %%M in (DECISIONTREE RANDOMFOREST COSTSENSITIVE) do (
+  echo [3/4] evaluate %%M
+  java -Xmx%HEAP% -jar bankmining.jar evaluate --train %OUT%\data\train.arff --test %OUT%\data\test.arff --model %%M --out %OUT% > %OUT%\evaluate_%%M.log 2>&1
+  if errorlevel 1 (echo FAILED - see %OUT%\evaluate_%%M.log & exit /b 1)
+)
+for %%M in (DECISIONTREE RANDOMFOREST COSTSENSITIVE) do (
+  echo [4/4] drift %%M
+  java -Xmx%HEAP% -jar bankmining.jar drift --input data\bank-additional-full.csv --model %%M --out %OUT% > %OUT%\drift_%%M.log 2>&1
+  if errorlevel 1 (echo FAILED - see %OUT%\drift_%%M.log & exit /b 1)
+)
+echo Finished %DATE% %TIME% >> %OUT%\freeze.time
+echo Done: bring back the whole %OUT% folder
+BATEOF
+sed -i "s|@COMMIT@|$COMMIT|" "$OUT/run_B3_freeze.bat"
 cat > "$OUT/README.txt" <<EOF
 Call Smarter - long experiments for the strong PC (docs/finish-plan.md, section 5b)
 Built from git commit $COMMIT on $(date +%Y-%m-%d).
 
-Needs: Java 11 or newer (check with: java -version). Nothing else; Weka is inside bankmining.jar.
+Needs: a JDK 11 or newer, not just a JRE: the E1/E3 scripts run .java files directly
+(check: java -version, and  java --list-modules | findstr jdk.compiler  must print a line).
+Nothing else; Weka is inside bankmining.jar.
 
 Steps (Windows, double-click or run in a terminal in this folder):
   1. run_0_smoke_test.bat     ~1 min. If it ends with "Done", the PC is ready.
@@ -92,7 +140,14 @@ in the repo; the .time files tell how long each run took).
 
 Data check: SHA-256 of data\\train.arff = $SHA
 (must be the same as on the laptop, so both PCs evaluate exactly the same rows).
-Do not use these run times in the report: report times come from the final freeze run (task B3).
+Do not use the E1-E3 run times in the report: report times come from the final freeze run (task B3).
+
+B3 freeze run (only from a bundle built on the final, committed code; see the commit at the top):
+  run_B3_freeze.bat           ~30-60 min. Run it ALONE, with other programs closed: its build and
+                              predict times go into the report. Writes results\\freeze\\ (results.csv,
+                              lift/cost/call-list CSVs, business.csv, drift.csv, the three model files,
+                              machine.txt with the CPU, Java version and the train.arff SHA-256).
+                              Bring back the whole results\\freeze\\ folder.
 EOF
 
 # Windows tools expect CRLF line endings in .bat and .txt files.
