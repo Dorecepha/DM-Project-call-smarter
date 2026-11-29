@@ -23,6 +23,9 @@ honestly who did what (Nhi: N1–N3; Nhu: U1–U3), and **all three** must be ab
 > For J48 the sliding and expanding windows give identical predictions: its first split (`nr.employed`) isolates the
 > recent period, so older calls never reach those leaves (the "calendar" caveat of #7). The forest runs of E2 need the
 > strong PC (`dist/strong-pc/run_E2_drift.bat`). Next: B3 freeze, B4 figures, then the report.
+>
+> **Progress 2026-11-30:** E1–E3 are done (§5b results), B3 (freeze run on the strong PC, 2026-11-29) and B4
+> (`eda/03_results.ipynb` → `report/figures/eval_*`) are done. Next: the report (B5, C1).
 
 ## 1. Where we are (2026-11-26)
 
@@ -124,6 +127,16 @@ One meeting on **Sun Nov 29** covers #13–#16 (≈ 1 h). Tin brings the evidenc
 | B4 `eda/03_results.ipynb`: metric bar chart, build/predict time chart, lift/gain curve, profit curve, drift chart → `report/figures/eval_*.pdf` | Tin | Restart & Run All clean; figures in `report/figures/` |
 | B5 Report drafts | Nhi: `preprocessing.tex` complete · Nhu: `models.tex` Step 2 + `evaluation.tex` Method section · Tin: `intro.tex`, `models.tex` Step 3 | each chapter compiles in `main.tex` |
 
+**B3 freeze run (for `evaluation.tex`).** `run_B3_freeze.bat` from the strong-PC bundle built at commit `7ff4263`
+(the graded code is the same at the commit that adds `eda/b3_freeze/`: no change under `code/`, `spikes/` or
+`scripts/` since). It runs `preprocess` on the raw CSV, then `train`, `evaluate` and `drift` for DECISIONTREE,
+RANDOMFOREST and COSTSENSITIVE. Machine: Intel Core i9-12900K, 24 logical processors, 64 GB RAM, Oracle Java 22.0.1
+(HotSpot), heap 12 GB; run 2026-11-29 19:01–19:20. SHA-256 of `train.arff` = `9d9812f2…09322e631`, the same as on
+the laptop. Every metric in `results.csv`, `business.csv` and `drift.csv` is identical to the earlier laptop and E2 runs;
+only the times differ. Inputs: `eda/b3_freeze/` (`machine.txt` holds the details above); figures:
+`report/figures/eval_*.pdf`. **Run times in the report come from this run only.** The run used Java 22, not 11: the
+C6 dry run checks that the program also runs on JDK 11.
+
 ---
 
 ## 5b. Strong-PC experiments (E1–E3) — run during Week B on the separate PC
@@ -170,7 +183,7 @@ which scores ROC-AUC 0.5 by construction.
   (`eda/m3_rf_m_check.csv`, `spikes/ExperimenterCheck.java ... rfm`): `-M 200` ties `-M 100` on ROC-AUC (0.799) and
   PR-AUC (0.459) but is significantly worse on recall (0.189) and F1 (0.296); `-M 400` is also significantly worse on
   PR-AUC (0.456). **Tin kept `-M 100` (2026-11-28).** → #13, #14.
-- **E2, drift** (`eda/m3_drift.csv`): ROC-AUC drops on the chronological split (J48 0.793 → 0.657, RF 0.790 → 0.701,
+- **E2, drift** (`eda/m3_drift.csv`): ROC-AUC drops on the chronological split (J48 0.793 → 0.657, RF 0.789 → 0.701,
   COSTSENSITIVE 0.793 → 0.696), and the rolling window recovers part of it (0.744 / 0.733–0.738 / 0.726–0.727), as
   expected. In the rolling test J48 is ahead of the forests by 0.006–0.018, but one set of 1,293 calls (standard
   error ≈ 0.014) cannot separate them. Sliding (last 20,000 calls) vs expanding (all past calls) differ by ≤ 0.006:
