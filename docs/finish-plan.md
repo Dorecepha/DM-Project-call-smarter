@@ -23,6 +23,9 @@ honestly who did what (Nhi: N1–N3; Nhu: U1–U3), and **all three** must be ab
 > For J48 the sliding and expanding windows give identical predictions: its first split (`nr.employed`) isolates the
 > recent period, so older calls never reach those leaves (the "calendar" caveat of #7). The forest runs of E2 need the
 > strong PC (`dist/strong-pc/run_E2_drift.bat`). Next: B3 freeze, B4 figures, then the report.
+>
+> **Progress 2026-11-30:** E1–E3 are done (§5b results), B3 (freeze run on the strong PC, 2026-11-29) and B4
+> (`eda/03_results.ipynb` → `report/figures/eval_*`) are done. Next: the report (B5, C1).
 
 ## 1. Where we are (2026-11-26)
 
@@ -123,6 +126,16 @@ One meeting on **Sun Nov 29** covers #13–#16 (≈ 1 h). Tin brings the evidenc
 | B3 **Freeze results**: one clean run of `preprocess` + `evaluate` for every model; commit nothing generated, but record the command and the git commit in `evaluation.tex` | Tin | `results.csv` final; numbers no longer change |
 | B4 `eda/03_results.ipynb`: metric bar chart, build/predict time chart, lift/gain curve, profit curve, drift chart → `report/figures/eval_*.pdf` | Tin | Restart & Run All clean; figures in `report/figures/` |
 | B5 Report drafts | Nhi: `preprocessing.tex` complete · Nhu: `models.tex` Step 2 + `evaluation.tex` Method section · Tin: `intro.tex`, `models.tex` Step 3 | each chapter compiles in `main.tex` |
+
+**B3 freeze run (for `evaluation.tex`).** `run_B3_freeze.bat` from the strong-PC bundle built at commit `7ff4263`
+(the graded code is the same at the commit that adds `eda/b3_freeze/`: no change under `code/`, `spikes/` or
+`scripts/` since). It runs `preprocess` on the raw CSV, then `train`, `evaluate` and `drift` for DECISIONTREE,
+RANDOMFOREST and COSTSENSITIVE. Machine: Intel Core i9-12900K, 24 logical processors, 64 GB RAM, Oracle Java 22.0.1
+(HotSpot), heap 12 GB; run 2026-11-29 19:01–19:20. SHA-256 of `train.arff` = `9d9812f2…09322e631`, the same as on
+the laptop. Every metric in `results.csv`, `business.csv` and `drift.csv` is identical to the earlier laptop and E2 runs;
+only the times differ. Inputs: `eda/b3_freeze/` (`machine.txt` holds the details above); figures:
+`report/figures/eval_*.pdf`. **Run times in the report come from this run only.** The run used Java 22, not 11: the
+C6 dry run checks that the program also runs on JDK 11.
 
 ---
 
