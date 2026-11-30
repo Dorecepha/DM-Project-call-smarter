@@ -49,6 +49,8 @@ if not exist "%WORK%" mkdir "%WORK%"
 
 rem ---- 1. Build the jar (also runs the unit tests). Set SKIP_BUILD=1 to reuse an existing jar.
 if "%SKIP_BUILD%"=="1" if exist "%JAR%" goto built
+rem A copied folder without the sources (no mvnw.cmd) uses the jar that came with it.
+if not exist "%CODE%\mvnw.cmd" if exist "%JAR%" goto built
 echo == Build the jar and run the unit tests (1-2 min)
 pushd "%CODE%" || exit /b 1
 call "%CODE%\mvnw.cmd" -q package
