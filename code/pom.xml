@@ -70,6 +70,17 @@
                                         <exclude>META-INF/*.RSA</exclude>
                                     </excludes>
                                 </filter>
+                                <filter>
+                                    <!-- Native BLAS/LAPACK builds for 7 platforms (about 45 MB, more than
+                                         half the jar). Weka falls back to the pure-Java F2J version, as it
+                                         already does on our machines (the "Failed to load implementation"
+                                         warnings), and J48 / RandomForest do not use them at all. Leaving
+                                         them out keeps the submission zip small. -->
+                                    <artifact>com.github.fommil.netlib:*</artifact>
+                                    <excludes>
+                                        <exclude>netlib-native_*</exclude>
+                                    </excludes>
+                                </filter>
                             </filters>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
