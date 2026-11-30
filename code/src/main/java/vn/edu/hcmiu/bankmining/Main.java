@@ -14,6 +14,7 @@ import vn.edu.hcmiu.bankmining.eval.EvalResult;
 import vn.edu.hcmiu.bankmining.eval.Evaluator;
 import vn.edu.hcmiu.bankmining.eval.BusinessEval;
 import vn.edu.hcmiu.bankmining.eval.DriftExperiment;
+import vn.edu.hcmiu.bankmining.eval.Predictor;
 import vn.edu.hcmiu.bankmining.model.CostConfig;
 import vn.edu.hcmiu.bankmining.model.ModelFactory;
 import vn.edu.hcmiu.bankmining.model.ModelIO;
@@ -40,11 +41,13 @@ public final class Main {
             "  java -jar bankmining.jar train      --train <train.arff> --model DECISIONTREE [--out output]",
             "  java -jar bankmining.jar evaluate   --train <train.arff> --test <test.arff> --model DECISIONTREE [--out output]",
             "  java -jar bankmining.jar drift      --input <raw.csv> --model DECISIONTREE [--out output]",
+            "  java -jar bankmining.jar predict    --model output/DECISIONTREE --test <file.arff> [--out output]",
             "  java -jar bankmining.jar --help",
             "",
             "All paths may be absolute or relative to the current working directory.",
             "Models: DECISIONTREE (J48, Step 2), RANDOMFOREST and COSTSENSITIVE (Step 3).",
             "Model files are written to <out>/<MODEL>, e.g. output/DECISIONTREE.",
+            "predict loads a saved model file (no training) and writes <out>/predictions_<MODEL>.csv.",
             "",
             "Exit codes: 0 ok, 1 error, 2 bad arguments, 3 not implemented yet.");
 
@@ -78,6 +81,8 @@ public final class Main {
                     return evaluate(opts);
                 case "drift":
                     return drift(opts);
+                case "predict":
+                    return predict(opts);
                 default:
                     throw new UsageException("Unknown command '" + args[0] + "'");
             }
@@ -122,7 +127,7 @@ public final class Main {
         Instances train = DataLoader.loadArff(trainFile);
         Classifier model = ModelFactory.create(name, train);
         long buildNanos = Evaluator.timeBuild(model, train);
-        Path file = ModelIO.save(model, out, name);
+        Path file = ModelIO.save(model, train, out, name);
         System.out.printf("Trained %s on %,d rows in %.1f ms -> %s%n",
                 name, train.numInstances(), buildNanos / 1e6, file);
         return EXIT_OK;
@@ -175,6 +180,49 @@ public final class Main {
         DriftExperiment.run(cleaned, name.name(), ModelFactory.create(name, cleaned), out);
         System.out.println("Wrote " + out.resolve(DriftExperiment.DRIFT_FILE));
         return EXIT_OK;
+    }
+
+    private static int predict(Map<String, String> o) throws Exception {
+        allowOnly(o, "model", "test", "out");
+        Path modelFile = resolveModelFile(require(o, "model"));
+        Path testFile = PathUtil.requireFile(require(o, "test"));
+        Path out = PathUtil.ensureDir(o.getOrDefault("out", Config.DEFAULT_OUTPUT_DIR));
+        String modelName = modelFile.getFileName().toString();
+
+        ModelIO.Loaded loaded = ModelIO.load(modelFile);
+        Instances data = DataLoader.loadArffForPrediction(testFile);
+        System.out.printf("Scoring %,d rows of %s with the saved model %s (no training)%n",
+                data.numInstances(), testFile, modelFile);
+        Predictor.Result r = Predictor.predict(loaded, data);
+        Path file = Predictor.write(modelName, r, out);
+
+        long predYes = java.util.Arrays.stream(r.predicted).filter(Config.POSITIVE_CLASS::equals).count();
+        System.out.printf("Predicted yes for %,d of %,d rows (most probable class)%n", predYes, data.numInstances());
+        int[] c = Predictor.confusion(r);   // tp, fp, fn, tn
+        int known = c[0] + c[1] + c[2] + c[3];
+        if (known > 0) {
+            double precision = c[0] + c[1] == 0 ? Double.NaN : (double) c[0] / (c[0] + c[1]);
+            double recall = c[0] + c[2] == 0 ? Double.NaN : (double) c[0] / (c[0] + c[2]);
+            System.out.printf(Locale.ROOT, "Against the y column (%,d rows): accuracy %.2f%% | P(yes) %.4f | R(yes) %.4f"
+                    + " | TP %d FP %d FN %d TN %d%n", known, 100.0 * (c[0] + c[3]) / known, precision, recall,
+                    c[0], c[1], c[2], c[3]);
+        }
+        System.out.println("Wrote " + file);
+        return EXIT_OK;
+    }
+
+    /** {@code --model} of predict: a model file path, or a bare model name meaning output/NAME. */
+    private static Path resolveModelFile(String arg) throws Exception {
+        Path p = PathUtil.resolve(arg);
+        if (java.nio.file.Files.isRegularFile(p)) {
+            return p;
+        }
+        try {
+            ModelName name = ModelName.parse(arg);
+            return PathUtil.requireFile(Config.DEFAULT_OUTPUT_DIR + "/" + name.name());
+        } catch (IllegalArgumentException e) {
+            return PathUtil.requireFile(arg);   // fails with "file not found" for the path given
+        }
     }
 
     // ── Argument parsing (plain Java, no libraries) ──────────────────────────
