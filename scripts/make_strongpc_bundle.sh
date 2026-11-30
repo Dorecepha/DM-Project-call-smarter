@@ -1,7 +1,8 @@
 #!/usr/bin/env sh
-# Builds dist/strong-pc/: everything needed to run the long experiments (docs/finish-plan.md §5b)
-# on another PC that only has Java 11+ installed. Copy the whole folder, run the .bat files there,
-# and bring back the results/ folder. Run from anywhere: scripts/make_strongpc_bundle.sh
+# Builds dist/strong-pc/: everything needed to run the long experiments (docs/finish-plan.md §5b,
+# improvement plan part C) on another PC that only has a JDK 11+ installed. Copy the whole folder,
+# run the .bat files there, and bring back the results/ folder.
+# Run from anywhere: sh scripts/make_strongpc_bundle.sh  (Windows: scripts\make_strongpc_bundle.bat)
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -9,17 +10,19 @@ CODE="$ROOT/code"
 OUT="$ROOT/dist/strong-pc"
 
 echo "== 1/3 Build jar (runs the unit tests) and the cleaned data"
-(cd "$CODE" && ./mvnw -q package)
+(cd "$CODE" && sh ./mvnw -q package)
 (cd "$CODE" && java -jar target/bankmining.jar preprocess \
     --input data/raw/bank-additional-full.csv --out data/processed)
 
 echo "== 2/3 Assemble $OUT"
 rm -rf "$OUT"
-mkdir -p "$OUT/data" "$OUT/spikes" "$OUT/results"
+mkdir -p "$OUT/data" "$OUT/spikes" "$OUT/results" "$OUT/reference"
 cp "$CODE/target/bankmining.jar" "$OUT/"
 cp "$CODE/data/processed/train.arff" "$CODE/data/processed/test.arff" "$OUT/data/"
 cp "$CODE/data/raw/bank-additional-full.csv" "$OUT/data/"
-cp "$ROOT/spikes/NestedCv.java" "$ROOT/spikes/ExperimenterCheck.java" "$OUT/spikes/"
+cp "$ROOT/spikes/NestedCv.java" "$ROOT/spikes/ExperimenterCheck.java" "$ROOT/spikes/PlanC.java" "$OUT/spikes/"
+# The frozen B3 results (eda/b3_freeze): run_C4_freeze_check.bat compares a new freeze run with them.
+cp "$ROOT"/eda/b3_freeze/*.csv "$OUT/reference/"
 
 # One .bat per experiment. THREADS and HEAP can be overridden before running, e.g.
 #   set THREADS=12 & set HEAP=24g & run_E3_neural_net.bat
@@ -68,6 +71,8 @@ echo Done: results\drift.csv
 BATEOF
 
 SHA="$(sha256sum "$OUT/data/train.arff" | cut -d' ' -f1)"
+# train.arff of the B3 freeze as written on Windows (LF header, CRLF data rows); see eda/b3_freeze/machine.txt
+FROZEN_TRAIN_SHA=9d9812f2860306582ee921df57b4570babce1d097dfc6c581ae724a09322e631
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD)"
 if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
   COMMIT="$COMMIT (with uncommitted changes: do not use this bundle for B3)"
@@ -83,7 +88,7 @@ setlocal
 cd /d "%~dp0"
 java -version >nul 2>&1 || (echo Java 11 or newer is required: https://adoptium.net & exit /b 1)
 if not defined HEAP set HEAP=12g
-set OUT=results\freeze
+if not defined OUT set OUT=results\freeze
 if exist %OUT% (echo %OUT% already exists: rename or delete it first & exit /b 1)
 mkdir %OUT%
 echo Close other programs: the run times in this run go into the report.
@@ -113,13 +118,69 @@ for %%M in (DECISIONTREE RANDOMFOREST COSTSENSITIVE) do (
 )
 echo Finished %DATE% %TIME% >> %OUT%\freeze.time
 echo Done: bring back the whole %OUT% folder
+exit /b 0
 BATEOF
 sed -i "s|@COMMIT@|$COMMIT|" "$OUT/run_B3_freeze.bat"
+# Improvement plan part C (2026-11-30): spikes/PlanC.java, run with the graded classes from bankmining.jar.
+write_bat run_C1_ablation.bat "C1 who-vs-when ablation (decision #19): J48 and RF without the macro columns / without macro + month, 10-fold CV and the drift schemes, about 15-30 min" \
+  "spikes\\PlanC.java ablation data\\train.arff data\\bank-additional-full.csv %THREADS%" m4_c1_ablation
+write_bat run_C2_null_test.bat "C2 label-permutation null test (decision #20): y shuffled with seeds 1-5, 10-fold CV with J48 and RF, a few min" \
+  "spikes\\PlanC.java null data\\train.arff %THREADS%" m4_c2_null_test
+write_bat run_C3_timings.bat "C3 timings: build on all of train.arff and predict all of test.arff, 1 warm-up + 5 repeats per model, a few min. Close other programs first" \
+  "spikes\\PlanC.java timing data\\train.arff data\\test.arff" m4_c3_timings
+
+cat > "$OUT/run_C4_freeze_check.bat" <<'BATEOF'
+@echo off
+rem C4 freeze check: the B3 freeze run again from the current commit (results\freeze_c4), then a comparison
+rem with the frozen results in reference\. Every metric must be identical; only the times may differ.
+setlocal
+cd /d "%~dp0"
+set OUT=results\freeze_c4
+if exist %OUT% rmdir /s /q %OUT%
+call run_B3_freeze.bat
+if errorlevel 1 (echo FAILED - the freeze run stopped, see the logs in %OUT% & exit /b 1)
+set CHECK=results\m4_c4_freeze_check.txt
+echo C4 freeze check, %DATE% %TIME% > %CHECK%
+certutil -hashfile %OUT%\data\train.arff SHA256 | findstr /i "@TRAINSHA@" >nul
+if errorlevel 1 (echo NOT OK: train.arff differs from the frozen one>> %CHECK%) else (echo SAME      train.arff SHA-256 @TRAINSHA@>> %CHECK%)
+java -cp bankmining.jar spikes\PlanC.java compare reference %OUT% >> %CHECK% 2>&1
+set RC=%ERRORLEVEL%
+type %CHECK%
+findstr /c:"NOT OK" %CHECK% >nul && exit /b 1
+exit /b %RC%
+BATEOF
+sed -i "s|@TRAINSHA@|$FROZEN_TRAIN_SHA|g" "$OUT/run_C4_freeze_check.bat"
+
+cat > "$OUT/run_C_all.bat" <<'BATEOF'
+@echo off
+rem Improvement plan part C: runs C4, C3, C2, C1 one after another (about 1 hour on the strong PC).
+rem Close other programs first: C3 and C4 measure run times. A failed step does not stop the others.
+setlocal
+cd /d "%~dp0"
+if not exist results mkdir results
+set FAILED=
+echo ===== C4 freeze check (about 20-30 min) =====
+call run_C4_freeze_check.bat || set FAILED=%FAILED% C4
+echo ===== C3 timings (a few min) =====
+call run_C3_timings.bat || set FAILED=%FAILED% C3
+echo ===== C2 null test (a few min) =====
+call run_C2_null_test.bat || set FAILED=%FAILED% C2
+echo ===== C1 ablation (about 15-30 min) =====
+call run_C1_ablation.bat || set FAILED=%FAILED% C1
+echo.
+if defined FAILED (
+  echo FINISHED WITH ERRORS in:%FAILED%  - see the .log files in results\
+) else (
+  echo ALL DONE. Bring back the whole results\ folder.
+)
+pause
+BATEOF
+
 cat > "$OUT/README.txt" <<EOF
 Call Smarter - long experiments for the strong PC (docs/finish-plan.md, section 5b)
 Built from git commit $COMMIT on $(date +%Y-%m-%d).
 
-Needs: a JDK 11 or newer, not just a JRE: the E1/E3 scripts run .java files directly
+Needs: a JDK 11 or newer, not just a JRE: the E1/E3 and C scripts run .java files directly
 (check: java -version, and  java --list-modules | findstr jdk.compiler  must print a line).
 Nothing else; Weka is inside bankmining.jar.
 
@@ -148,6 +209,18 @@ B3 freeze run (only from a bundle built on the final, committed code; see the co
                               lift/cost/call-list CSVs, business.csv, drift.csv, the three model files,
                               machine.txt with the CPU, Java version and the train.arff SHA-256).
                               Bring back the whole results\\freeze\\ folder.
+
+Improvement plan part C (2026-11-30). Easiest: double-click run_C_all.bat (about 1 hour; close other
+programs first, because C3 and C4 measure run times). It runs these four, one after another:
+  run_C4_freeze_check.bat     ~20-30 min. The B3 freeze run again from this commit, into
+                              results\\freeze_c4\\ (deleted and redone on every run), then compares it
+                              with the frozen results in reference\\. Writes results\\m4_c4_freeze_check.txt;
+                              it must end with "OK: every metric is identical to the freeze".
+  run_C3_timings.bat          a few min. Build + predict times, 1 warm-up + 5 repeats per model.
+  run_C2_null_test.bat        a few min. Class labels shuffled: ROC-AUC must be about 0.5.
+  run_C1_ablation.bat         ~15-30 min. J48 and RF without the 5 macro columns, and without macro + month.
+When it is done: copy the whole results\\ folder back to the laptop. m4_c1_ablation.csv,
+m4_c2_null_test.csv, m4_c3_timings.csv and m4_c4_freeze_check.txt go to eda\\ in the repo.
 EOF
 
 # Windows tools expect CRLF line endings in .bat and .txt files.

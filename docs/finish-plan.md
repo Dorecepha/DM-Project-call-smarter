@@ -144,6 +144,10 @@ C6 dry run checks that the program also runs on JDK 11.
 **Easiest way:** run `scripts/make_strongpc_bundle.sh` on the laptop. It builds `dist/strong-pc/` (≈ 37 MB: the jar
 with Weka inside, the cleaned data, the scripts, one `.bat` per experiment and a README). Copy that folder to the strong
 PC, which only needs Java 11+, run the `.bat` files there and bring back its `results/` folder.
+From PowerShell or cmd on Windows: `cmd /c scripts\make_strongpc_bundle.bat` (finds Git for Windows' `sh.exe`).
+Improvement plan part C (2026-11-30): the bundle also holds `run_C1_ablation.bat`, `run_C2_null_test.bat`,
+`run_C3_timings.bat`, `run_C4_freeze_check.bat` (code: `spikes/PlanC.java`; frozen results to compare with in
+`reference/`) and `run_C_all.bat`, which runs all four one after another (≈ 1 h).
 
 All three use Java 11 + Weka 3.8.6 core only, so the graded program does not change. Without the bundle, on the strong PC:
 `git pull`, `cd code`, `mvnw -q package`, `run.bat preprocess --input data/raw/bank-additional-full.csv --out data/processed`,
