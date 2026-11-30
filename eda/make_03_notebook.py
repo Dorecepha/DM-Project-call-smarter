@@ -25,6 +25,11 @@ Every number in the report's evaluation chapter should come from these files or 
 | 3 | `eval_lift` | cumulative gain: share of subscribers reached when calling the top k% of the test clients | `lift_<MODEL>.csv` |
 | 4 | `eval_cost` | cost per client vs. share called, for the cost ratios 1, 2, 5, 10 (#16) | `cost_<MODEL>.csv` |
 | 5 | `eval_drift` | ROC-AUC on the random split, chronological split and the two rolling windows (#17) | `drift.csv` |
+| 6 | `eval_cutoff` | cost per client at the 5 : 1 ratio vs. the decision cut-off, per model (#18) | `call_list_<MODEL>.csv` |
+
+Sections 6–8 (improvement plan B1–B3) add error bars, the cost rule for every model (#18) and calibration. They use only
+the test-file predictions in `b3_freeze/call_list_<MODEL>.csv` (no re-training); the statistics live in `m4_stats.py`
+and its tables are written to `eda/m4_b*.csv`.
 
 > **Draft mode.** Until `eda/b3_freeze/` exists, the notebook reads the laptop's `code/output/` (and the strong-PC
 > `eda/m3_drift.csv`) and writes the figures to `eda/_draft_figures/` (git-ignored), **not** to `report/figures/`.
@@ -77,12 +82,24 @@ def bar_label(ax, x, v, fmt, top):
 
 res = pd.read_csv(SRC / 'results.csv')
 display(res)
+
+import m4_stats as st
+HAVE_CALL_LISTS = all((SRC / f'call_list_{m}.csv').exists() for m in MODELS)
+if HAVE_CALL_LISTS:
+    pred = st.load_predictions(SRC)
+    tables = st.write_tables(pred)
+    ci = tables['m4_b1_intervals.csv'].set_index(['model', 'metric'])
+else:
+    print('No call_list_<MODEL>.csv in', SRC, '- sections 6-8 and the whiskers are skipped')
+    ci = None
 """)
 
 md("""
 ## 1. Model quality — ROC-AUC, PR-AUC, recall and F1 of "yes"
 
-Bars: 10-fold CV on `train.arff` (Step 4). Dark tick: the test file, used once. Dashed line: ZeroR (always "no").
+Bars: 10-fold CV on `train.arff` (Step 4). Dark tick: the test file, used once, with its 95% interval as a whisker
+(ROC-AUC: DeLong; recall and F1: 1,000 bootstrap resamples of the test clients; none for PR-AUC, section 6). Dashed
+line: ZeroR (always "no").
 Recall and F1 are at the default 0.5 cut-off, which is why the cost-sensitive model (#15) differs mainly there.
 """)
 
@@ -96,7 +113,14 @@ for ax, (col, title) in zip(axes, metrics):
     ax.bar(x, v, width=0.66, color=[COLOR[m] for m in MODELS], zorder=2, edgecolor='white', linewidth=1)
     for xi, m in zip(x, MODELS):
         ax.plot([xi - 0.3, xi + 0.3], [te.loc[m, col]] * 2, color=INK, linewidth=1.6, zorder=3)
-        ax.text(xi, max(cv.loc[m, col], te.loc[m, col]) + 0.02, f'{cv.loc[m, col]:.3f}', ha='center', va='bottom',
+        top = te.loc[m, col]
+        if ci is not None and (m, col) in ci.index:
+            lo, hi = ci.loc[(m, col), ['ci_low', 'ci_high']]
+            ax.plot([xi, xi], [lo, hi], color=INK, linewidth=0.9, zorder=3)
+            for yv in (lo, hi):
+                ax.plot([xi - 0.1, xi + 0.1], [yv, yv], color=INK, linewidth=0.9, zorder=3)
+            top = hi
+        ax.text(xi, max(cv.loc[m, col], top) + 0.02, f'{cv.loc[m, col]:.3f}', ha='center', va='bottom',
                 fontsize=7, color=INK2)   # above the bar and the test tick, so the label never hides the tick
     z = cv.loc['ZeroR', col] if 'ZeroR' in cv.index else np.nan
     if np.isfinite(z) and z > 0:
@@ -104,8 +128,8 @@ for ax, (col, title) in zip(axes, metrics):
     ax.set_title(title); ax.set_xticks(x, [SHORT[m] for m in MODELS], fontsize=7.5); ax.set_ylim(0, 1)
 axes[0].set_ylabel('score (higher is better)')
 handles = [plt.Rectangle((0, 0), 1, 1, color=COLOR[m]) for m in MODELS] + \
-          [plt.Line2D([], [], color=INK, linewidth=1.6), plt.Line2D([], [], color=INK2, linewidth=0.8, linestyle=(0, (4, 3)))]
-fig.legend(handles, [LABEL[m] + ' (10-fold CV)' for m in MODELS] + ['test file', 'ZeroR'],
+          [plt.Line2D([], [], color=INK, linewidth=1.6, marker='|', markersize=8), plt.Line2D([], [], color=INK2, linewidth=0.8, linestyle=(0, (4, 3)))]
+fig.legend(handles, [LABEL[m] + ' (10-fold CV)' for m in MODELS] + ['test file (95% interval)', 'ZeroR'],
            loc='lower center', ncol=3, fontsize=7, bbox_to_anchor=(0.5, -0.17))
 fig.tight_layout(); save('metrics'); plt.show()
 display(res.pivot(index='model', columns='setting', values=['roc_auc', 'pr_auc', 'recall_yes', 'f1_yes']).round(3))
@@ -220,6 +244,86 @@ ax.set_ylim(0, 1); ax.set_ylabel('ROC-AUC'); ax.set_title('How well each model r
 ax.legend(fontsize=7, ncol=4, loc='upper center', bbox_to_anchor=(0.5, -0.22))
 fig.tight_layout(); save('drift'); plt.show()
 display(drift.pivot(index='model', columns='setting', values='roc_auc').loc[MODELS, [s for s, _ in schemes]].round(3))
+""")
+
+md("""
+## 6. How sure are the test numbers? (B1)
+
+The test file has 8,235 clients but only 928 subscribers, so every test number has noise. ROC-AUC intervals use
+DeLong's method; recall, F1 and the reach at the top 10 / 20 / 50% use 1,000 bootstrap resamples of the test clients
+(seed 1, percentile interval). PR-AUC gets no interval: Weka's PR-curve interpolation is not reproduced exactly in
+Python, so its point value in `results.csv` stays the reference. The second table compares the models' ROC-AUC on the
+same clients (paired DeLong test).
+""")
+
+code(r"""
+if HAVE_CALL_LISTS:
+    t = tables['m4_b1_intervals.csv'].copy()
+    t['95% interval'] = t.apply(lambda r: f"{r.ci_low:.3f} – {r.ci_high:.3f}", axis=1)
+    display(t.pivot(index='metric', columns='model', values='95% interval')[MODELS])
+    display(t.pivot(index='metric', columns='model', values='estimate')[MODELS].round(4))
+    display(tables['m4_b1_delong_pairs.csv'].round(4))
+""")
+
+md("""
+## 7. The cost rule for every model (B2, decision #18)
+
+With a missed subscriber costing `ratio` wasted calls, calling a client is worth it when p(yes) ≥ 1 / (1 + ratio)
+(Elkan 2001): 1/6 ≈ 0.167 at the assumed 5 : 1. The table applies that cut-off to all three models and compares it with
+the default 0.5. COSTSENSITIVE was already trained with the 5 : 1 weights, so its own operating point is 0.5; the
+1/(1 + ratio) rows for it count the ratio twice and are shown only to make that visible.
+
+The figure shows the cost per client at 5 : 1 for every cut-off. The dots mark each model's operating point: J48 and
+the forest at 1/6, COSTSENSITIVE at 0.5. They land at the same cost, which is the main claim of the Step 3 story: the
+gain comes from the cut-off, not from the cost-sensitive training.
+""")
+
+code(r"""
+if HAVE_CALL_LISTS:
+    rule = tables['m4_b2_cost_rule.csv']
+    display(rule[rule.ratio == 5].set_index(['model', 'rule'])[['cutoff', 'share_called', 'recall', 'precision', 'f1',
+                                                               'cost_per_client']].round(3))
+    display(rule.pivot_table(index=['model', 'rule'], columns='ratio', values='cost_per_client').round(3))
+    display(tables['m4_b2_cost_intervals.csv'].round(4))
+
+    y = pred.y.to_numpy()
+    cuts = np.linspace(0.01, 0.99, 99)
+    fig, ax = plt.subplots(figsize=(TEXT_W * 0.88, 2.6))
+    at_dot = []
+    for m, size in zip(MODELS, [8, 5.5, 5.5]):   # J48's dot drawn larger: it sits under the forest's at 1/6
+        ax.plot(cuts, st.cost_vs_cutoff(y, pred[m].to_numpy(), 5, cuts), color=COLOR[m], label=LABEL[m])
+        cut, strict = st.OPERATING[m]
+        c = st.at_cutoff(y, pred[m].to_numpy(), cut, 5, strict)['cost_per_client']
+        ax.plot([cut], [c], marker='o', markersize=size, color=COLOR[m], markeredgecolor='white', zorder=3)
+        at_dot.append(f"  {SHORT[m].replace(chr(10), '')} at {'1/6' if cut < 0.5 else '0.5'}: {c:.3f}")
+    ax.text(1.04, 0.42, 'cost at the dot:\n' + '\n'.join(at_dot), transform=ax.transAxes, fontsize=7,
+            color=INK2, va='top')
+    no_model = y.mean() * 5
+    ax.axhline(no_model, color=INK2, linewidth=0.8, linestyle=(0, (4, 3)))
+    ax.text(0.99, no_model, 'call nobody', ha='right', va='bottom', fontsize=7, color=INK2)
+    ax.axvline(1 / 6, color=GRID, linewidth=0.8, zorder=0); ax.axvline(0.5, color=GRID, linewidth=0.8, zorder=0)
+    ax.set_xticks([0, 1 / 6, 0.5, 0.75, 1], ['0', '1/6', '0.5', '0.75', '1'])
+    ax.set_xlim(0, 1); ax.set_ylim(0, max(0.7, no_model * 1.1))
+    ax.set_xlabel('cut-off: call when p(yes) ≥ this'); ax.set_ylabel('cost per client at 5 : 1\n(wasted call = 1)')
+    ax.set_title('Cost per client vs. decision cut-off (dot = operating point)')
+    ax.legend(fontsize=7, loc='upper left', bbox_to_anchor=(1.02, 1.0))
+    fig.tight_layout(); save('cutoff'); plt.show()
+""")
+
+md("""
+## 8. Calibration (B3)
+
+Clients split into ten equal groups by predicted p(yes), highest first; in a calibrated model the mean p(yes) of a
+group matches its real yes-rate. Brier score = mean squared error of p(yes) (lower is better; the base-rate line
+predicts 11.3% for everyone). COSTSENSITIVE is expected to over-predict: its training counts each subscriber 5 times.
+""")
+
+code(r"""
+if HAVE_CALL_LISTS:
+    cal = tables['m4_b3_calibration.csv']
+    display(cal.pivot(index='decile', columns='model', values=['mean_p_yes', 'yes_rate'])
+               .reindex(columns=MODELS, level=1).round(3))
+    display(tables['m4_b3_brier.csv'].set_index('model').round(4))
 """)
 
 nb = nbf.v4.new_notebook()

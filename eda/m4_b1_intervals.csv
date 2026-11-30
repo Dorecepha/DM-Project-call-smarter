@@ -1,0 +1,19 @@
+model,metric,estimate,ci_low,ci_high,method,se
+DECISIONTREE,roc_auc,0.7933,0.7755,0.8111,DeLong,0.0091
+DECISIONTREE,recall_yes,0.2705,0.2408,0.2998,"bootstrap 1000x, percentile",0.0152
+DECISIONTREE,f1_yes,0.3835,0.3486,0.4185,"bootstrap 1000x, percentile",0.0180
+DECISIONTREE,reach_at_10,0.4454,0.4164,0.4696,"bootstrap 1000x, percentile",0.0138
+DECISIONTREE,reach_at_20,0.6526,0.6243,0.6792,"bootstrap 1000x, percentile",0.0140
+DECISIONTREE,reach_at_50,0.8147,0.7913,0.8382,"bootstrap 1000x, percentile",0.0120
+RANDOMFOREST,roc_auc,0.7895,0.7712,0.8079,DeLong,0.0094
+RANDOMFOREST,recall_yes,0.1983,0.1720,0.2250,"bootstrap 1000x, percentile",0.0135
+RANDOMFOREST,f1_yes,0.3098,0.2735,0.3451,"bootstrap 1000x, percentile",0.0181
+RANDOMFOREST,reach_at_10,0.4558,0.4300,0.4824,"bootstrap 1000x, percentile",0.0136
+RANDOMFOREST,reach_at_20,0.6519,0.6212,0.6798,"bootstrap 1000x, percentile",0.0147
+RANDOMFOREST,reach_at_50,0.7985,0.7702,0.8217,"bootstrap 1000x, percentile",0.0129
+COSTSENSITIVE,roc_auc,0.7925,0.7744,0.8106,DeLong,0.0092
+COSTSENSITIVE,recall_yes,0.6045,0.5733,0.6351,"bootstrap 1000x, percentile",0.0160
+COSTSENSITIVE,f1_yes,0.5105,0.4862,0.5353,"bootstrap 1000x, percentile",0.0130
+COSTSENSITIVE,reach_at_10,0.4537,0.4265,0.4804,"bootstrap 1000x, percentile",0.0137
+COSTSENSITIVE,reach_at_20,0.6552,0.6241,0.6826,"bootstrap 1000x, percentile",0.0147
+COSTSENSITIVE,reach_at_50,0.8050,0.7801,0.8308,"bootstrap 1000x, percentile",0.0128
