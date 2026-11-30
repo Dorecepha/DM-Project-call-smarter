@@ -38,6 +38,7 @@ public final class Main {
             "",
             "Usage:",
             "  java -jar bankmining.jar preprocess --input <raw.csv> --out <dir> [--test-ratio 0.2] [--seed 1]",
+            "  java -jar bankmining.jar preprocess --input <raw.csv> --out <dir> --no-split",
             "  java -jar bankmining.jar train      --train <train.arff> --model DECISIONTREE [--out output]",
             "  java -jar bankmining.jar evaluate   --train <train.arff> --test <test.arff> --model DECISIONTREE [--out output]",
             "  java -jar bankmining.jar drift      --input <raw.csv> --model DECISIONTREE [--out output]",
@@ -48,6 +49,8 @@ public final class Main {
             "Models: DECISIONTREE (J48, Step 2), RANDOMFOREST and COSTSENSITIVE (Step 3).",
             "Model files are written to <out>/<MODEL>, e.g. output/DECISIONTREE.",
             "predict loads a saved model file (no training) and writes <out>/predictions_<MODEL>.csv.",
+            "preprocess --no-split applies the same cleaning rules to any raw CSV and writes one file,",
+            "<dir>/<csv name>.arff, ready for predict (e.g. a new month of calls or your own test file).",
             "",
             "Exit codes: 0 ok, 1 error, 2 bad arguments, 3 not implemented yet.");
 
@@ -103,6 +106,9 @@ public final class Main {
     // ── Commands ────────────────────────────────────────────────────────────
 
     private static int preprocess(Map<String, String> o) throws Exception {
+        if (o.containsKey("no-split")) {
+            return preprocessNoSplit(o);
+        }
         allowOnly(o, "input", "out", "test-ratio", "seed");
         Path input = PathUtil.requireFile(require(o, "input"));
         Path out = PathUtil.ensureDir(require(o, "out"));
@@ -115,6 +121,19 @@ public final class Main {
                 s.train.numInstances(), yesRate(s.train), out.resolve(Config.TRAIN_FILE));
         System.out.printf("test:  %,d rows, %.2f%% yes -> %s%n",
                 s.test.numInstances(), yesRate(s.test), out.resolve(Config.TEST_FILE));
+        return EXIT_OK;
+    }
+
+    /** {@code preprocess --no-split}: cleaning rules only, one output file, rows in file order. */
+    private static int preprocessNoSplit(Map<String, String> o) throws Exception {
+        allowOnly(o, "input", "out", "no-split");
+        Path input = PathUtil.requireFile(require(o, "input"));
+        Path out = PathUtil.ensureDir(require(o, "out"));
+
+        System.out.println("Reading " + input + " (cleaning rules only, no split)");
+        Path file = out.resolve(Preprocessor.noSplitFileName(input));
+        Instances cleaned = Preprocessor.runNoSplit(input, file);
+        System.out.printf("%,d rows, %.2f%% yes -> %s%n", cleaned.numInstances(), yesRate(cleaned), file);
         return EXIT_OK;
     }
 
@@ -237,7 +256,10 @@ public final class Main {
         return a.equals("--help") || a.equals("-h") || a.equals("help");
     }
 
-    /** Parses {@code --key value} pairs after the command name. */
+    /** Options that are switches and take no value. */
+    private static final Set<String> FLAGS = Set.of("no-split");
+
+    /** Parses {@code --key value} pairs (and {@link #FLAGS}) after the command name. */
     static Map<String, String> parseOptions(String[] args) throws UsageException {
         Map<String, String> opts = new HashMap<>();
         for (int i = 1; i < args.length; i++) {
@@ -246,6 +268,12 @@ public final class Main {
                 throw new UsageException("Unexpected argument '" + a + "' (options look like --name value)");
             }
             String key = a.substring(2);
+            if (FLAGS.contains(key)) {
+                if (opts.put(key, "true") != null) {
+                    throw new UsageException("Option --" + key + " given twice");
+                }
+                continue;
+            }
             if (i + 1 >= args.length || args[i + 1].startsWith("--")) {
                 throw new UsageException("Option --" + key + " needs a value");
             }

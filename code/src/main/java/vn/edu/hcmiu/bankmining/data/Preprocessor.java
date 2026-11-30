@@ -63,6 +63,25 @@ public final class Preprocessor {
     }
 
     /**
+     * The {@code preprocess --no-split} pipeline: raw CSV &rarr; the same cleaning rules &rarr; one
+     * ARFF file with every remaining row in file order (no split, no shuffling). Use it to prepare a
+     * new file for {@code predict}. Note that exact duplicate rows are still removed (#6), so the
+     * output can have fewer rows than the CSV; the count is printed.
+     */
+    public static Instances runNoSplit(Path rawCsv, Path outFile) throws Exception {
+        Instances clean = applyCleaningRules(DataLoader.loadCsv(rawCsv));
+        DataLoader.saveArff(clean, outFile);
+        return clean;
+    }
+
+    /** Output name for {@link #runNoSplit}: the CSV's name with {@code .arff}, e.g. {@code new-calls.arff}. */
+    public static String noSplitFileName(Path rawCsv) {
+        String name = rawCsv.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        return (dot > 0 ? name.substring(0, dot) : name) + ".arff";
+    }
+
+    /**
      * Applies the fixed, row-by-row cleaning rules in the order of decisions.md #11: duplicates
      * are removed FIRST, on the raw rows, while {@code duration} still tells different calls
      * apart (after dropping it, 1,784 rows would look like duplicates instead of 12). The split

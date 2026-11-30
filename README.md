@@ -37,6 +37,7 @@ cd code
 
 ```
 java -jar bankmining.jar preprocess --input <raw.csv> --out <dir> [--test-ratio 0.2] [--seed 1]
+java -jar bankmining.jar preprocess --input <raw.csv> --out <dir> --no-split
 java -jar bankmining.jar train      --train <train.arff> --model DECISIONTREE [--out output]
 java -jar bankmining.jar evaluate   --train <train.arff> --test <test.arff> --model DECISIONTREE [--out output]
 java -jar bankmining.jar drift      --input <raw.csv> --model DECISIONTREE [--out output]
@@ -46,6 +47,10 @@ java -jar bankmining.jar --help
 
 - All path arguments accept **absolute or relative** paths (relative to the current working directory).
 - `preprocess` writes `<dir>/train.arff` and `<dir>/test.arff` (stratified, seed `Config.SEED`).
+- `preprocess --no-split` applies the same cleaning rules to any raw CSV in the UCI format and writes one file,
+  `<dir>/<csv name>.arff`, rows in file order, ready for `predict`. Exact duplicate rows are still removed (#6), so it
+  can have fewer rows than the CSV (41,176 for the UCI file). To score your own test file:
+  `preprocess --input my.csv --out data/new --no-split`, then `predict --model output/DECISIONTREE --test data/new/my.arff`.
 - `--model` is one of `DECISIONTREE` (Step 2: J48 `-U -M 50`), `RANDOMFOREST` (Step 3: random forest `-M 100`) and
   `COSTSENSITIVE` (Step 3: the forest with cost-sensitive reweighting, missed subscriber : wasted call = 5 : 1). The
   choices and their evidence are in `docs/decisions.md` #13–#16.
