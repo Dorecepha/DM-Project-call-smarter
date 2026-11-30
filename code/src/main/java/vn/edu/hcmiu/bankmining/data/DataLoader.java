@@ -1,6 +1,7 @@
 package vn.edu.hcmiu.bankmining.data;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -34,14 +35,21 @@ public final class DataLoader {
         } catch (Exception e) {
             throw new IllegalStateException("Bad RawSchema label specs", e);
         }
-        loader.setSource(csv.toFile());
         Instances data;
-        try {
+        // Read through our own stream and close it: CSVLoader.setSource(File) leaves the file open,
+        // which on Windows blocks deleting or overwriting the CSV until the JVM exits.
+        try (InputStream in = Files.newInputStream(csv)) {
+            loader.setSource(in);
             data = loader.getDataSet();
         } catch (IOException | RuntimeException e) {
             throw new IOException("Cannot read " + csv + ": " + e.getMessage()
                     + " (allowed values of each nominal column: RawSchema / docs/data-contract.md)", e);
         }
+        // A stream has no name, so set the relation name the way setSource(File) does: the file
+        // name without its extension (it starts the ARFF header, e.g. bank-additional-full-train).
+        String name = csv.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        data.setRelationName(dot > 0 ? name.substring(0, dot) : name);
         checkNominalColumns(data, csv);
         setClass(data);
         return data;
