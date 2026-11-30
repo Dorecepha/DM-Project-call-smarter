@@ -19,14 +19,52 @@ public final class DataLoader {
     private DataLoader() {
     }
 
-    /** Loads the raw semicolon-separated UCI CSV and sets the class attribute. */
+    /**
+     * Loads the raw semicolon-separated UCI CSV and sets the class attribute. Every nominal column
+     * gets the fixed value list of {@link RawSchema}, so the header never depends on the order of
+     * the rows in the file.
+     *
+     * @throws IOException if a nominal column holds a value outside {@link RawSchema}
+     */
     public static Instances loadCsv(Path csv) throws IOException {
         CSVLoader loader = new CSVLoader();
         loader.setFieldSeparator(Config.RAW_CSV_SEPARATOR);
+        try {
+            loader.setNominalLabelSpecs(RawSchema.labelSpecs());
+        } catch (Exception e) {
+            throw new IllegalStateException("Bad RawSchema label specs", e);
+        }
         loader.setSource(csv.toFile());
-        Instances data = loader.getDataSet();
+        Instances data;
+        try {
+            data = loader.getDataSet();
+        } catch (IOException | RuntimeException e) {
+            throw new IOException("Cannot read " + csv + ": " + e.getMessage()
+                    + " (allowed values of each nominal column: RawSchema / docs/data-contract.md)", e);
+        }
+        checkNominalColumns(data, csv);
         setClass(data);
         return data;
+    }
+
+    /** Every column named in {@link RawSchema} must have been read as nominal with exactly its fixed values. */
+    private static void checkNominalColumns(Instances data, Path csv) throws IOException {
+        for (java.util.Map.Entry<String, java.util.List<String>> e : RawSchema.NOMINAL_VALUES.entrySet()) {
+            Attribute a = data.attribute(e.getKey());
+            if (a == null) {
+                continue;   // missing columns are reported by the step that needs them
+            }
+            java.util.List<String> values = new java.util.ArrayList<>();
+            for (int v = 0; v < a.numValues(); v++) {
+                values.add(a.value(v));
+            }
+            if (!a.isNominal() || !values.equals(e.getValue())) {
+                values.removeAll(e.getValue());
+                throw new IOException("Column '" + e.getKey() + "' in " + csv + " has "
+                        + (a.isNominal() ? "unknown value(s) " + values : "a non-nominal type")
+                        + "; allowed: " + e.getValue() + " (data/RawSchema.java, docs/data-contract.md)");
+            }
+        }
     }
 
     /** Loads an ARFF file (e.g. train.arff / test.arff) and sets the class attribute. */

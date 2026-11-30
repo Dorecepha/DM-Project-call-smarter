@@ -34,6 +34,10 @@ Descriptions are from `code/data/raw/bank-additional-names.txt`; ranges were mea
 
 Missing values: none as empty cells; categorical gaps are coded as the value `unknown` (see decisions.md #2).
 
+Nominal value order: fixed in `code/src/main/java/vn/edu/hcmiu/bankmining/data/RawSchema.java`, in the first-appearance
+order of the UCI file (the order in the frozen `train.arff`), so the ARFF header does not depend on the CSV's row order.
+A value outside these lists (e.g. `month = jan`) stops `preprocess` and `drift` with an error naming the column and value.
+
 ## Cleaned schema (Preprocessor output)
 
 > **AGREED at the kick-off (2026-10-18) — frozen.** Proposed by Tin (2026-10-16). Nhu's (Peer B) evaluation code depends
