@@ -145,6 +145,10 @@ C6 dry run checks that the program also runs on JDK 11.
 with Weka inside, the cleaned data, the scripts, one `.bat` per experiment and a README). Copy that folder to the strong
 PC, which only needs Java 11+, run the `.bat` files there and bring back its `results/` folder.
 From PowerShell or cmd on Windows: `cmd /c scripts\make_strongpc_bundle.bat` (finds Git for Windows' `sh.exe`).
+**Improvement plan part C, simplest:** in the repo on the strong PC, `git pull`, then `scripts\run_plan_c.bat`
+(PowerShell or cmd). It builds the jar, runs C4, C3, C2 and C1 (≈ 1 h) and writes the results straight into `eda/`
+(`m4_c1_ablation.csv`, `m4_c2_null_test.csv`, `m4_c3_timings.csv`, `m4_c4_freeze_check.txt`); logs go to `dist/plan_c/`.
+`scripts\run_plan_c.bat C2` runs only C2. The bundle route below still works:
 Improvement plan part C (2026-11-30): the bundle also holds `run_C1_ablation.bat`, `run_C2_null_test.bat`,
 `run_C3_timings.bat`, `run_C4_freeze_check.bat` (code: `spikes/PlanC.java`; frozen results to compare with in
 `reference/`) and `run_C_all.bat`, which runs all four one after another (≈ 1 h).
