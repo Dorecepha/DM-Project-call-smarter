@@ -149,8 +149,15 @@ classifier screening: `docs/screening.md` · meeting log: `docs/meetings.md`.
 ```sh
 scripts/make_submission.sh      # or scripts\make_submission.bat
 ```
-Builds the jar, regenerates `train.arff`/`test.arff`, compiles the report and zips
-`dist/<IDs_Names>/{report.pdf, code/}`. Set the folder name at the top of the script.
+Builds the jar (tests included), regenerates `train.arff`/`test.arff`, trains the three model files, compiles the report
+and zips `dist/<IDs_Names>/{report.pdf, code/}`. Set the folder name (real IDs) at the top of the script; it refuses
+to build while the placeholder IDs are still there.
+
+The zip holds `report.pdf` and `code/` with the jar, `src/`, the build files (`pom.xml`, `mvnw`, `.mvn/`), `run.sh` /
+`run.bat`, `data/raw/` (UCI CSV + attribute notes), `data/processed/train.arff` + `test.arff` only (no `m1_check/` or
+other scratch files) and `output/DECISIONTREE`, `RANDOMFOREST`, `COSTSENSITIVE`. The script stops if the zip contains
+`m1_check` or is over 20 MB (it is about 16 MB). The jar leaves out netlib's native maths libraries (about 45 MB for
+7 platforms); Weka uses its pure-Java version instead, which J48 and the random forest do not need anyway.
 
 ## References
 
