@@ -6,9 +6,9 @@ rem files), the raw CSV, train.arff + test.arff, and the three model files. Scra
 rem data\processed (e.g. m1_check\) and output\ (CSV results) is left out on purpose.
 setlocal
 
-rem TODO(Tin): real IDs and names, e.g. ITCSIU24086_ITxxxxxxx_ITyyyyyyy_Tin_Nhi_Nhu.
+rem Member IDs (Tin, Nhi, Nhu) and names.
 rem Can also be set from outside: set SUBMISSION_NAME=... before running.
-if not defined SUBMISSION_NAME set "SUBMISSION_NAME=ITCSIU24086_IDNHI_IDNHU_Tin_Nhi_Nhu"
+if not defined SUBMISSION_NAME set "SUBMISSION_NAME=ITCSIU24086_ITCSIU24064_ITCSIU24065_Tin_Nhi_Nhu"
 set "MODELS=DECISIONTREE RANDOMFOREST COSTSENSITIVE"
 set "MAX_ZIP_MB=20"
 
