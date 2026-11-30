@@ -38,8 +38,10 @@ venv/
 .DS_Store
 Thumbs.db
 
-# Local Claude Code guidance (not committed, by team decision)
-CLAUDE.md
+# Claude Code guidance: the shared file is .claude/CLAUDE.md (committed); a root CLAUDE.md stays local
+/CLAUDE.md
+.claude/worktrees/
+.claude/settings.local.json
 
 # Draft figures from eda/03_results.ipynb before the B3 freeze run
 eda/_draft_figures/
