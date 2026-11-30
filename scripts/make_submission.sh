@@ -6,9 +6,9 @@
 # data/processed (e.g. m1_check/) and output/ (CSV results) is left out on purpose.
 set -eu
 
-# TODO(Tin): real IDs and names, e.g. ITCSIU24086_ITxxxxxxx_ITyyyyyyy_Tin_Nhi_Nhu.
+# Member IDs (Tin, Nhi, Nhu) and names.
 # Can also be set from outside: SUBMISSION_NAME=... scripts/make_submission.sh
-SUBMISSION_NAME="${SUBMISSION_NAME:-ITCSIU24086_IDNHI_IDNHU_Tin_Nhi_Nhu}"
+SUBMISSION_NAME="${SUBMISSION_NAME:-ITCSIU24086_ITCSIU24064_ITCSIU24065_Tin_Nhi_Nhu}"
 MODELS="DECISIONTREE RANDOMFOREST COSTSENSITIVE"
 MAX_ZIP_MB=20
 
