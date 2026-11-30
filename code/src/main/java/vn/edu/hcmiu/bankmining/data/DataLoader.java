@@ -36,6 +36,19 @@ public final class DataLoader {
         return data;
     }
 
+    /**
+     * Loads an ARFF file to be scored by the {@code predict} command. Unlike {@link #loadArff} the
+     * class attribute may be absent (new clients whose answer is not known yet); if a {@code y}
+     * column is present it becomes the class.
+     */
+    public static Instances loadArffForPrediction(Path arff) throws Exception {
+        Instances data = DataSource.read(arff.toString());
+        if (data.attribute(Config.CLASS_ATTRIBUTE) != null) {
+            setClass(data);
+        }
+        return data;
+    }
+
     /** Writes {@code data} as ARFF, creating the parent directory if needed. */
     public static void saveArff(Instances data, Path out) throws IOException {
         if (out.getParent() != null) {

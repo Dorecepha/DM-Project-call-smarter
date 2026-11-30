@@ -40,6 +40,7 @@ java -jar bankmining.jar preprocess --input <raw.csv> --out <dir> [--test-ratio 
 java -jar bankmining.jar train      --train <train.arff> --model DECISIONTREE [--out output]
 java -jar bankmining.jar evaluate   --train <train.arff> --test <test.arff> --model DECISIONTREE [--out output]
 java -jar bankmining.jar drift      --input <raw.csv> --model DECISIONTREE [--out output]
+java -jar bankmining.jar predict    --model output/DECISIONTREE --test <file.arff> [--out output]
 java -jar bankmining.jar --help
 ```
 
@@ -48,7 +49,14 @@ java -jar bankmining.jar --help
 - `--model` is one of `DECISIONTREE` (Step 2: J48 `-U -M 50`), `RANDOMFOREST` (Step 3: random forest `-M 100`) and
   `COSTSENSITIVE` (Step 3: the forest with cost-sensitive reweighting, missed subscriber : wasted call = 5 : 1). The
   choices and their evidence are in `docs/decisions.md` #13–#16.
-- `train` writes the binary model file `<out>/<MODEL>`, e.g. `output/DECISIONTREE`.
+- `train` writes the binary model file `<out>/<MODEL>`, e.g. `output/DECISIONTREE`. The file holds the trained
+  classifier followed by the header of the training data (the Weka Explorer's layout, so the Explorer can load it).
+- `predict` loads a saved model file (no training) and scores every row of an ARFF file. It writes
+  `<out>/predictions_<MODEL>.csv` (`row,p_yes,predicted,actual_y`; `actual_y` is empty when the file has no `y`
+  column) and, when `y` is present, prints accuracy, precision and recall for "yes". If the file's columns or nominal
+  values come in a different order from `train.arff`, the model is wrapped in Weka's `InputMappedClassifier`, which
+  matches them by name and prints the mapping. `--model` also accepts a bare name such as `DECISIONTREE`, meaning
+  `output/DECISIONTREE`.
 - `evaluate` runs 10-fold CV on the train file and a train → test evaluation, for the chosen model and the ZeroR
   baseline, and writes `<out>/results.csv` (one row per model and setting; re-running replaces rows). Build and
   prediction times are measured separately. It also writes the business view of the test file (decisions.md #16):
