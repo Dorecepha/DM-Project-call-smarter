@@ -72,10 +72,11 @@
                                 </filter>
                                 <filter>
                                     <!-- Native BLAS/LAPACK builds for 7 platforms (about 45 MB, more than
-                                         half the jar). Weka falls back to the pure-Java F2J version, as it
-                                         already does on our machines (the "Failed to load implementation"
-                                         warnings), and J48 / RandomForest do not use them at all. Leaving
-                                         them out keeps the submission zip small. -->
+                                         half the jar). Without them Weka uses its pure-Java F2J version
+                                         (on Windows the full jar loaded netlib-native_ref instead). J48 and
+                                         RandomForest do no matrix maths, so results do not change; the plan's
+                                         C4 re-run of the freeze on Windows confirms it. Leaving them out keeps
+                                         the submission zip small. -->
                                     <artifact>com.github.fommil.netlib:*</artifact>
                                     <excludes>
                                         <exclude>netlib-native_*</exclude>

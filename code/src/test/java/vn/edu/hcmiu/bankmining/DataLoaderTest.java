@@ -90,4 +90,18 @@ class DataLoaderTest {
         IOException e = assertThrows(IOException.class, () -> DataLoader.loadCsv(csv));
         assertTrue(e.getMessage().contains("month") && e.getMessage().contains("jan"), e.getMessage());
     }
+
+    /** loadCsv must close the file (on Windows an open file cannot be deleted) and keep the relation name. */
+    @Test
+    void csvIsClosedAfterLoadingAndRelationNamedAfterFile(@TempDir Path dir) throws Exception {
+        List<String> lines = Files.readAllLines(PathUtil.requireFile("data/raw/bank-additional-full.csv"),
+                StandardCharsets.UTF_8);
+        Path csv = dir.resolve("calls.csv");
+        Files.write(csv, lines.subList(0, 50), StandardCharsets.UTF_8);
+
+        Instances d = DataLoader.loadCsv(csv);
+        assertEquals("calls", d.relationName());
+        Files.delete(csv);   // throws on Windows if the loader left the file open
+        assertEquals("bank-additional-full", raw.relationName());
+    }
 }

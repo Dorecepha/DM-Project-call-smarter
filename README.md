@@ -157,7 +157,7 @@ The zip holds `report.pdf` and `code/` with the jar, `src/`, the build files (`p
 `run.bat`, `data/raw/` (UCI CSV + attribute notes), `data/processed/train.arff` + `test.arff` only (no `m1_check/` or
 other scratch files) and `output/DECISIONTREE`, `RANDOMFOREST`, `COSTSENSITIVE`. The script stops if the zip contains
 `m1_check` or is over 20 MB (it is about 16 MB). The jar leaves out netlib's native maths libraries (about 45 MB for
-7 platforms); Weka uses its pure-Java version instead, which J48 and the random forest do not need anyway.
+7 platforms); Weka then uses its pure-Java version, and J48 and the random forest do no matrix maths anyway.
 
 ## References
 
