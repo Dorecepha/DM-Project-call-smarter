@@ -90,7 +90,7 @@ call-smarter/
 ├── spikes/                throwaway Weka API examples (not graded, not in the zip)
 ├── slides/                presentation decks (LaTeX Beamer)
 ├── report/                LaTeX report (main.tex, one chapter per owner)
-└── scripts/               make_submission.sh / .bat → dist/<IDs_Names>.zip
+└── scripts/               make_submission.sh / .bat → dist/<IDs_Names>.zip; run_plan_c.bat (plan C experiments → eda/)
 ```
 
 ## The leakage rule
