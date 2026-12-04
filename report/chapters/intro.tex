@@ -2,22 +2,96 @@
 \chapter{Introduction}
 \label{ch:intro}
 
-\section{Problem and decision point}
-% Keep this sentence: it defines what "a fair input" means throughout the report.
-We predict, immediately before each call, whether the client will subscribe to a term deposit,
-so the bank can rank clients and call the most promising first.
+\section{Project Overview}
+\label{sec:overview}
 
-% TODO(Tin): motivation (cost of calls, low success rate ~11.3%).
+Direct telemarketing is expensive because most of it fails. For example, in the campaign we study
+\cite{moro2014}, only 11.27\% of contacted clients subscribed. Thus, our project aims to predict
+whether a client will subscribe to a term deposit from the bank right before a call, and we aim to
+deliver a ranked call list which an employee may use to reach more potential subscribers than an
+arbitrary order.
 
-\section{Dataset}
-We use the UCI Bank Marketing dataset \cite{moro2014,uci_bank}: 41,188 calls of a Portuguese bank
-from May 2008 to November 2010, with 20 input attributes and the target \texttt{y}.
-Details are in Chapter~\ref{ch:preprocessing}.
-% TODO(Tin): expand.
+Throughout this project, our team tried to address four objectives: understanding the process of
+data mining, and developing skills in processing and transforming datasets, in implementing
+machine learning algorithms, and in evaluating data mining methods. Ultimately, this project's
+main deliverable is a concrete data mining framework built from scratch.
+
+With this in mind, we worked in Weka over the UCI Bank Marketing data, and ultimately chose a
+tuned J48 decision tree, a random forest, and a cost-sensitive forest to report in this project
+after implementing programs that read a raw dataset, produce training and test files in ARFF
+format, train classification models, and evaluate them by 10-fold cross-validation with build and
+prediction time measured separately.
+
+\section{Dataset Description}
+\label{sec:dataset}
+
+We use the UCI Bank Marketing dataset \cite{moro2014,uci_bank}, which records 41,188 client
+contacts made by a Portuguese retail bank between May 2008 and November 2010, with 20 input
+attributes and the binary target \texttt{y}. Each row is described by who the client is (age, job,
+marital status, education, existing loans), how the campaign has approached them so far (number of
+calls, outcome of any earlier campaign), and what the national economy looked like at the time
+(five macroeconomic indicators).
+
+This dataset is strongly imbalanced with only 11.27\% subscription rate. Moreover, its rows are in
+date order, spanning the 2008 financial crisis and its aftermath, over which the subscription rate
+rises from about 2\% to about 50\%.
+
+\section{Data mining concepts used}
+\label{sec:concepts}
+
+Data mining is the extraction of previously unknown and useful patterns from large datasets.
+Normally, the core methods behind a data mining process are classification, clustering and
+sequence mining. In this project, where our data carries a recorded label \texttt{y} for yes and
+no, classification naturally fits our dataset.
+
+Although telemarketing normally supplies a lot of relevant data to perform sequence mining on,
+this dataset does not provide a client identifier or an exact date, since it records month and day
+without a year. Its rows therefore cannot be grouped into per-client histories, and no sequence
+database can be formed from them. The graded Step~3 asks instead for another classification
+algorithm \emph{or} another solution improving the earlier results, and we report both: a random
+forest as the second algorithm, and cost-sensitive learning as the second solution, each evaluated
+on its own. Section~\ref{sec:no-sequence} gives the full argument.
+
+Thus, we specifically implement the following methods:
+
+\begin{itemize}
+  \item A \emph{decision tree} classifies a client by asking a sequence of questions about its
+        attributes, one attribute per node, until it reaches a leaf holding a class and a
+        probability. We went with Weka's J48, an implementation of C4.5 \cite{quinlan1993}, which
+        chooses each split by information gain ratio, then prunes the grown tree back to limit
+        overfitting.
+  \item A \emph{random forest} \cite{breiman2001} grows many such trees, each on a bootstrap
+        sample of the rows and each permitted at any split to consider only a random subset of the
+        attributes, then averages their probabilities. The averaging cancels much of the variance
+        that makes a single tree unstable, and it produces a far finer-grained ranking, which
+        matters because our output is an ordered call list rather than a yes or no.
+  \item \emph{Cost-sensitive learning} \cite{elkan2001} is used to address the class imbalance,
+        since a model that predicts ``no'' for everyone is 88.73\% accurate and completely
+        useless. This method attaches a higher cost to a missed subscriber than to a wasted call,
+        which moves the decision threshold toward the behaviour we want.
+\end{itemize}
+
+Finally, \emph{10-fold cross-validation} estimates how a model will perform on data it has not
+seen, by splitting the training set into ten parts and, ten times over, training on nine parts and
+testing on the tenth. We use it for every comparison in this report, and we keep a held-out test
+file closed until the final evaluation so that no choice we made can have been informed by it.
 
 \section{Approach and tools}
-The program is written in Java with the Weka library \cite{witten2016}.
-% TODO(Tin): Steps 1--4; Python only for exploration and charts.
+Our program targets Java~11 and uses the Weka~3.8.6 library \cite{witten2016} to read ARFF
+files. Then, trained models are written as binary files named after the method
+(\texttt{DECISIONTREE}, \texttt{RANDOMFOREST}, \texttt{COSTSENSITIVE}). We additionally use
+Python for the exploratory analysis and for drawing the figures in this report.
 
-\section{Report structure}
-% TODO(Tin)
+The work and the report follow these four steps:
+
+\begin{itemize}
+  \item \textbf{Step 1} (Chapter~\ref{ch:preprocessing}): identify which attributes may be used,
+        clean the raw CSV and write the training and test ARFF files.
+  \item \textbf{Step 2} (Chapter~\ref{ch:models}): a J48 decision tree, with its options chosen
+        by cross-validation, implemented as a Java program on top of Weka.
+  \item \textbf{Step 3} (Chapter~\ref{ch:improvement}): a second algorithm (Random Forest) and
+        applying cost-sensitive learning to improve on the results.
+  \item \textbf{Step 4} (Chapter~\ref{ch:evaluation}): 10-fold cross-validation, a held-out test
+        file, model build time and prediction time measured separately, and the business view of
+        the results.
+\end{itemize}
