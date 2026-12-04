@@ -1,23 +1,542 @@
 % Owner: Nhu (Peer B) — Step 4
-\chapter{Evaluation}
+% Source material: eda/b3_freeze/ (results.csv, business.csv, lift_*, cost_*, drift.csv,
+% machine.txt), eda/m4_c3_timings.csv, eda/m4_b*.csv, eda/m4_c1_ablation.csv,
+% eda/m4_c2_null_test.csv, eda/m4_c5_within_period.csv, eda/m4_c6_fairness.csv,
+% eda/m4_c7_within_period_nocal.csv. Decisions #12, #17–#24.
+\chapter{Model Evaluation}
 \label{ch:evaluation}
 
 \section{Method}
-% TODO(Nhu): 10-fold cross-validation on the training set (seed), separate test set,
-% metrics (precision/recall/F1 for "yes", ROC-AUC, confusion matrix) and why accuracy alone
-% is misleading (ZeroR baseline).
+\label{sec:protocol}
+
+\subsection{Protocol}
+
+Every model is scored two ways, which include \textbf{Ten-fold cross-validation} on \texttt{train.arff} (32,941
+rows) from one seed \texttt{Config.SEED}; and training on all of \texttt{train.arff} and scoring once on the
+held-out \textbf{test file} (8,235 rows).
+Cross-validation is the fairer
+comparison between models, because it averages ten splits whilst the test file is the honest estimate of
+what one fitted model does on data it has never seen.
+
+\subsection{Metrics used}
+\label{sec:metrics}
+
+Due to class imbalance, we justify the following metrics as follows:
+
+\begin{itemize}
+  \item \textbf{ROC-AUC}: the probability that a randomly chosen subscriber is ranked above a
+    randomly chosen non-subscriber, where 0.5 is chance, and 1.0 is perfect. It is the best single summary
+    of a ranking, and it does not depend on the class balance, which lets us compare periods.
+  \item \textbf{PR-AUC}: area under the precision--recall curve~\cite{davis2006}. It concentrates
+    on the top of the list, where the bank works. Its baseline is the subscription rate itself
+    (0.113 here) rather than a fixed 0.5, so PR-AUC must never be compared between groups whose
+    subscription rates differ.
+  \item \textbf{Precision, recall and F1 of \texttt{yes}} at a stated cut-off. Unlike the two
+    areas above, these describe a decision rather than a ranking, so they move whenever the
+    cut-off moves. Precision is the share of the clients the model tells the bank to call who do
+    subscribe, while recall is the share
+    of subscribers the campaign actually reaches. Finally, F1 is the harmonic mean of the two that represents the trade-off between wasted calls and missed subscribers in this context. 
+  \item \textbf{Confusion matrices}, so the four counts behind those rates stay visible.
+\end{itemize}
 
 \section{Results}
-% TODO(Nhu): tables generated from output/results.csv.
+\label{sec:results}
+
+Table~\ref{tab:results} gives every metric for the three models under both settings, where ``CV10'' is the
+single 10-fold cross-validation run on \texttt{train.arff}; ``test'' is the model trained on all
+of \texttt{train.arff} and scored once on the 8,235 held-out clients.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption[Model quality on cross-validation and the test file]{Model quality.  Precision, recall and F1
+are for the \texttt{yes} class at the default 0.5 cut-off.}
+\label{tab:results}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Setting} & \textbf{Acc.\ \%} & \textbf{Prec.} & \textbf{Recall} &
+\textbf{F1} & \textbf{ROC-AUC} & \textbf{PR-AUC} \\
+\midrule
+J48 \texttt{-U -M 50}    & CV10 & 89.79 & 0.619 & 0.246 & 0.352 & 0.792 & 0.430 \\
+                         & test & 90.20 & 0.659 & 0.271 & 0.384 & 0.793 & 0.445 \\
+RandomForest             & CV10 & 89.97 & 0.689 & 0.199 & 0.309 & 0.798 & 0.456 \\
+                         & test & 90.04 & 0.708 & 0.198 & 0.310 & 0.790 & 0.468 \\
+Cost-sensitive RF        & CV10 & 86.43 & 0.427 & 0.593 & 0.496 & 0.800 & 0.459 \\
+                         & test & 86.93 & 0.442 & 0.605 & 0.511 & 0.793 & 0.470 \\
+\midrule
+ZeroR (baseline)         & CV10 & 88.73 & --- & 0.000 & --- & 0.500 & 0.113 \\
+                         & test & 88.73 & --- & 0.000 & --- & 0.500 & 0.113 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Discussion}
+
+\textbf{The three models are not meaningfully different as rankers.} On the test file their
+ROC-AUCs are 0.793, 0.790 and 0.793. A paired DeLong test~\cite{delong1988} gives $p = 0.45$ for J48 against the
+forest and $p = 0.86$ for J48 against the cost-sensitive model, and the 95\% intervals for all three models overlap almost entirely. Furthermore, the forest's PR-AUC
+advantage in cross-validation is real, but small.
+
+\textbf{The cost-sensitive model changes the cutoff.} Its ROC-AUC
+matches the others, but its recall of \texttt{yes} is 0.605 against J48's 0.271 at a precision of 0.442 against 0.659, which is
+the trade the cost matrix exists to make.
 
 \section{Run time: building and prediction}
-% TODO(Nhu): build time and prediction time per model.
+\label{sec:runtime}
 
-\section{Business view: who to call first}
-% TODO(Nhu): lift / profit curve, ranked call list.
+We measured build and prediction time with a dedicated
+harness, whose jar targets Java 11, including one warm-up build, discarded, then five timed repeats, on the same machine with other
+programs closed. This build Buses all 32,941 training rows and the prediction
+scores all 8,235 test clients. Figure~\ref{fig:eval-times} shows the separate, smaller cost of one
+cross-validation fold. 
 
-\section{Drift over time (stretch)}
-% TODO(Nhi): chronological split results, if done.
+\begin{table}[H]
+\centering
+\footnotesize
+\caption[Build and prediction time]{Build and prediction time: median of five repeats after a
+discarded warm-up, on an Intel Core i9-12900K.}
+\label{tab:times}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Build (ms)} & \textbf{Spread of 5} & \textbf{Predict (ms)} &
+\textbf{Per client ($\mu$s)} \\
+\midrule
+J48 \texttt{-U -M 50} & \textbf{124} & 124--137 & \textbf{0.90} & 0.11 \\
+RandomForest          & \textbf{2{,}519} & 2{,}477--2{,}545 & \textbf{116.6} & 14.2 \\
+Cost-sensitive RF     & \textbf{2{,}186} & 2{,}179--2{,}224 & \textbf{115.9} & 14.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\section{Discussion}
-% TODO(Nhu)
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{eval_times.pdf}
+\caption[Build and prediction time by model]{Build and prediction cost of a single
+cross-validation fold, per model. These are smaller than Table~\ref{tab:times}, which times a build
+on all 32,941 training rows.}
+\label{fig:eval-times}
+\end{figure}
+
+The forest costs about twenty times J48's build time and about 130 times its prediction time, and
+Section~\ref{sec:results} showed it buys no better ranking. For this problem, the tree is the
+better engineering choice.
+
+Notably, J48 behaves as expected, with a warm-up build of 273~ms
+against a steady state of 124~ms, but the forest's warm-up build is \emph{faster} (1,826~ms) than
+its steady state (2,519~ms). In absolute terms, however, prediction is a non-issue for all three models, as scoring the entire cleaned
+dataset of 41,176 calls takes about 4.5~ms with J48 and 0.6~s with the forest.
+
+\section{Drift over time}
+\label{sec:drift}
+
+Every result so far comes from a random 80/20 split. Such a split draws the test clients uniformly
+from the whole campaign, so a model may be trained on calls made in 2010 and then asked about calls
+made in 2008. A bank never has that luxury, because it must predict the future from the past. The
+distinction matters here because the campaign does not hold still: the subscription rate rises from
+about 2\% to about 50\% between the first calls and the last (Section~\ref{sec:eda}), so the period
+a model is trained on differs systematically from the period it has to serve. That is drift, and a
+random split hides it.
+
+We therefore re-scored every model under three further schemes with the program's \texttt{drift}
+command. Each of them tests only on calls that come later than the calls it was trained on, and
+they differ in how much past data the model may use and in how often it is rebuilt:
+
+\begin{itemize}
+  \item \textbf{Chronological 80/20}: train once on the first 80\% of the calls in date order, then
+    predict the last 20\%. This is the honest version of our headline split, and also the harshest
+    test, because the model is never updated as the campaign moves away from it.
+  \item \textbf{Rolling, sliding}: the scheme Moro et al.~\cite{moro2014} use. Train on the 20,000
+    calls immediately before the test point, predict the next ten calls, then slide the window
+    forward by ten and rebuild. Across the last 1,293 calls this comes to 130 rebuilds.
+  \item \textbf{Rolling, expanding}: the same procedure, except that the window never discards its
+    oldest calls, so every rebuild trains on all earlier data rather than on a fixed 20,000.
+\end{itemize}
+
+Figure~\ref{fig:eval-drift} and Table~\ref{tab:drift} give the result. One column of that table
+needs a word in advance: the rolling schemes test on the last 1,293 calls of the file, which fall
+in the late, high-subscription part of the campaign, and that is why their test yes-rate is 50.0\%
+rather than the 11.3\% of the dataset as a whole.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{eval_drift.pdf}
+\caption[ROC-AUC under four evaluation schemes]{ROC-AUC for each model under the random split, the
+chronological split and the two rolling-window schemes, with the figures Moro et al.\ report for
+their decision tree (DT) and neural network (NN) under a comparable rolling test.}
+\label{fig:eval-drift}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption[Performance under chronological evaluation]{Each model under four schemes. The
+chronological split trains on the first 80\% of calls in date order and tests on the last 20\%.
+The rolling schemes retrain 130 times, predicting ten calls at a time over the last 1,293 calls,
+training either on the previous 20,000 calls (sliding) or on everything earlier (expanding).}
+\label{tab:drift}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+\textbf{Scheme} & \textbf{Test yes-rate} & \textbf{J48} & \textbf{RF} & \textbf{Cost-sens.} &
+\textbf{J48 recall} \\
+\midrule
+Random 80/20        & 11.3\% & 0.793 & 0.790 & 0.793 & 0.271 \\
+Chronological 80/20 & 30.8\% & \textbf{0.657} & 0.701 & 0.696 & \textbf{0.038} \\
+Rolling, sliding    & 50.0\% & 0.744 & 0.733 & 0.726 & 0.723 \\
+Rolling, expanding  & 50.0\% & 0.744 & 0.738 & 0.727 & 0.723 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The chronological split is where the model breaks. J48's ranking falls from 0.793 to 0.657, and its
+recall of \texttt{yes} collapses from 0.271 to 0.038, which is to say it now finds fewer than four
+subscribers in every hundred. The mechanism is the shift in the base rate. The model is fitted on a
+stretch of the campaign where 6.4\% of calls succeeded and then tested on one where 30.8\% did, so
+it has learned that \texttt{yes} is rare and it carries that assumption into a period where
+\texttt{yes} is common. It has not so much stopped ranking clients as stopped saying \texttt{yes}
+at all.
+
+The forest degrades more gracefully, holding 0.701 where J48 reaches only 0.657. We do not claim
+that this difference is real. It rests on a single ordering of 8,235 calls through one economic
+transition, we ran no paired test on it, and the two models change places again under the rolling
+schemes (0.744 against 0.733), which is the regime we actually recommend.
+
+Nonetheless, retraining recovers most of the loss. The rolling schemes rebuild the model every ten
+calls and reach 0.744, most of the way back to the random-split figure on a genuinely
+forward-looking test. Sliding and expanding windows differ by at most 0.006, against a standard
+error of roughly 0.014 for one AUC on 1,293 calls, so we report both and claim no winner.
+Retraining, rather than the choice of model, is what defends against drift.
+
+That rolling figure is also the only one in this report that can be set beside the source paper's
+own, because it is the only one measured the way they measured theirs. Moro et
+al.~\cite{moro2014} report ROC-AUC 0.757 for their decision tree, a CART fitted with default
+parameters, and 0.794 for their neural network, an ensemble of seven multilayer perceptrons whose
+predictions are averaged, against our 0.744 (Figure~\ref{fig:eval-drift}). We are a little below
+their tree and well below their network, which is what we would expect: they selected 22
+attributes from 150 candidates, several of them internal bank records that were never published,
+and their campaign runs nearly three years longer than ours. The agreement in magnitude is the
+point, since it suggests that our pipeline is sound and that our ceiling is set by the attributes
+the public file contains.
+
+\section{Ranking clients within one period}
+\label{sec:within-period}
+
+Every ROC-AUC in this chapter so far is computed over all 8,235 test clients at once, so a model is
+rewarded for ranking a 2010 client above a 2008 client. However, an agent starting a
+shift has clients to be phoned today, and on any one day the five economic indicators and
+\texttt{month} hold the same value for every one of them. That is the problem: the attributes
+that carry most of our signal are constant within a day, so they cannot order anybody inside the
+list an agent actually works from.
+
+Thus, we re-measured, comparing only clients who share a period. The statistic is the stratified form of ROC-AUC, which is the share of same-period subscriber/non-subscriber pairs the model puts the right way
+round, a tie counting half, pooled over all periods; with a single stratum it reduces exactly to
+the ordinary ROC-AUC, which we verified to four decimal places. We used two definitions of
+``period'': \texttt{nr.employed}, the quarterly employment figure, which takes 11 values in the
+test file, 10 of them holding both a subscriber and a non-subscriber and so contributing
+comparisons; and all five indicators combined, 314 groups of which 205 do. Figure~\ref{fig:eval-within-period} and
+Table~\ref{tab:within-period} give the result.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{eval_within_period.pdf}
+\caption[Ranking quality within a period]{Left: ranking quality as the comparison narrows from all
+periods, to one quarter, to one macro cell. Right: whether retraining without the calendar
+attributes restores it, with 95\% bootstrap intervals.}
+\label{fig:eval-within-period}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption[Within-period ranking]{ROC-AUC when only clients from the same period are compared, with
+95\% bootstrap intervals, and the share of subscribers reached by calling the top 10\% of each
+period's own list.}
+\label{tab:within-period}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+\textbf{Comparison} & \textbf{Model} & \textbf{ROC-AUC (95\% CI)} & \textbf{Reach at top 10\%} \\
+\midrule
+Pooled, all periods   & J48               & 0.793 (0.776--0.811) & 44.5\% \\
+                      & RandomForest      & 0.790 (0.771--0.808) & 45.6\% \\
+                      & Cost-sensitive RF & 0.793 (0.774--0.811) & 45.4\% \\
+\midrule
+Within one quarter    & J48               & 0.611 (0.581--0.637) & 19.2\% \\
+                      & RandomForest      & 0.593 (0.564--0.622) & 20.5\% \\
+                      & Cost-sensitive RF & 0.599 (0.570--0.628) & 19.3\% \\
+\midrule
+Within one macro cell & J48               & 0.539 (0.521--0.558) & 13.0\% \\
+                      & RandomForest      & \textbf{0.533 (0.494--0.570)} & 13.7\% \\
+                      & Cost-sensitive RF & 0.533 (0.496--0.569) & 12.4\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The ranking very nearly disappears.} Narrowing the comparison from all periods to one quarter costs
+about 0.19 of ROC-AUC; one macro cell leaves 0.533--0.539, and the forest's interval,
+0.494--0.570, \textbf{includes 0.5}. Calling the best-ranked tenth of a single day's list reaches
+12--14\% of that day's subscribers, against 10\% for an arbitrary order and 44--46\% for the pooled
+list.
+
+\subsection{Is the ranking when rather than who?}
+\label{sec:ablation-note}
+
+Since five of our nineteen attributes are economic indicators that
+take one value per period, and \texttt{month} is openly a date, a model trained without them might have learned the client signal
+instead. We retrained both plain models with the six removed inside a \texttt{FilteredClassifier},
+so that the removal happens within every fold (Figure~\ref{fig:eval-ablation},
+Table~\ref{tab:ablation}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{eval_ablation.pdf}
+\caption[Ranking with and without the calendar attributes]{Ten-fold cross-validation with the five
+economic indicators removed, and with those plus \texttt{month} removed. Note that the two
+metrics have different baselines: chance is 0.5 for ROC-AUC but only 0.113 --- the subscription
+rate --- for PR-AUC, so the PR-AUC bars sit far above their own chance level even though they
+look lower.}
+\label{fig:eval-ablation}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption[The who-versus-when ablation]{Ten-fold cross-validation on \texttt{train.arff} with
+attributes removed inside each fold.}
+\label{tab:ablation}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{J48}} & \multicolumn{2}{c}{\textbf{RandomForest}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Attributes used} & \textbf{ROC-AUC} & \textbf{PR-AUC} & \textbf{ROC-AUC} & \textbf{PR-AUC} \\
+\midrule
+All 19             & 0.792 & 0.430 & 0.798 & 0.456 \\
+Without the five indicators      & 0.752 & 0.387 & 0.772 & 0.416 \\
+Without those and \texttt{month} & 0.721 & 0.339 & 0.729 & 0.365 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Pooled across periods, the client attributes also carry real signal.} PR-AUC falls by 0.091 for both learners, 21\% of J48's
+figure and 20\% of the forest's. However, ROC-AUC is 0.72, which is far above the 0.50 that
+shuffled labels produce. The \texttt{month} attribute accounts for
+about as much as all five economic indicators together.
+
+\textbf{Within a period, removing the calendar does not help at all.} On the same test clients, J48
+goes from 0.539 to 0.538 and the forest from 0.533 to 0.543, both well inside their intervals. However,
+within a quarter it is actively worse (0.611 to 0.563, and 0.593 to 0.568), which makes sense,
+since \texttt{euribor3m} moves daily and removing the indicators throws that signal away. It also
+drops J48's tied-pair share from 70\% to 13\%: the no-calendar tree does vary its scores within a
+cell rather than handing out one value to everybody, but varying them is not the same as ranking
+better, and it does not rank better.
+
+\textbf{These nineteen attributes do not support a within-day client ranker, by either learner,
+with or without the calendar.} Whatever the ranking is worth, it is earned by ordering
+periods --- in effect ``work harder in late 2010 than in 2008'' --- and not by ordering clients
+against one another. That rules out handing an agent a sorted list each morning, but it does not
+leave us with nothing: allocating effort across periods is a real decision, and it is exactly
+the one this data supports.
+
+\section{What the ranking is worth}
+\label{sec:business}
+
+Section~\ref{sec:within-period} showed that the model ranks periods rather than individual
+clients, which raises the obvious question of what is left that the bank can use. The answer is a
+campaign-wide call list, and this section asks two things of it: whether working down that list
+beats calling in an arbitrary order, and how far down it the bank should go before stopping.
+
+\subsection{How deep to call}
+
+A ranking is worth something only if calling the top of it beats calling at random. Ranking the
+8,235 test clients by predicted $p(\texttt{yes})$ and walking down the list gives
+Figure~\ref{fig:eval-lift} and Table~\ref{tab:lift}. Although lift says the ranking works, it does not say where to stop, so Figure~\ref{fig:eval-cost} sweeps the call depth at each ratio, and Table~\ref{tab:cost-depth}
+gives the cheapest depth alongside our 5:1 ratio assumption.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{eval_lift.pdf}
+\caption[Cumulative gain: subscribers reached against clients called]{Share of all subscribers
+reached against the share of clients called, test file compared to arbitrary order (diagonal).}
+\label{fig:eval-lift}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption[Subscribers reached by call depth]{Share of the 928 test subscribers reached when only
+the best-ranked clients are called. Lift is that share divided by the share of clients called;
+ALIFT is the area under the cumulative gain curve.}
+\label{tab:lift}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Top 10\%} & \textbf{Top 20\%} & \textbf{Top 50\%} &
+\textbf{Lift at 10\%} & \textbf{ALIFT} \\
+\midrule
+J48 \texttt{-U -M 50} & 44.5\% & 65.3\% & 81.5\% & 4.45 & 0.760 \\
+RandomForest          & 45.6\% & 65.2\% & 79.9\% & 4.56 & 0.757 \\
+Cost-sensitive RF     & 45.4\% & 65.5\% & 80.5\% & 4.54 & 0.760 \\
+\midrule
+Arbitrary order       & 10\%   & 20\%   & 50\%   & 1.00 & 0.500 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Calling the best-ranked tenth of clients reaches 44.5\% of all subscribers --- four and a half
+times what the same number of arbitrary calls would find --- and the best-ranked fifth reaches
+almost two thirds. All three models give practically the same curve, differing by about one
+percentage point at every depth.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{eval_cost.pdf}
+\caption[Cost per client against call depth]{Expected cost per client against the share of clients
+called, for each cost ratio. Costs are in units of one wasted call.}
+\label{fig:eval-cost}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption[Cheapest call depth by cost ratio]{The cheapest share of clients to call, and the cost
+per client there, for J48. ``Call nobody'' pays the ratio for every one of the 11.27\% of clients
+who would have subscribed.}
+\label{tab:cost-depth}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Missed : wasted} & \textbf{Best depth} & \textbf{Cost/client} &
+\textbf{Call nobody} & \textbf{Saving} \\
+\midrule
+1 : 1  & top 3.7\%  & 0.097 & 0.113 & 14\% \\
+2 : 1  & top 9.8\%  & 0.174 & 0.225 & 23\% \\
+5 : 1  & top 16.0\% & 0.309 & 0.563 & 45\% \\
+10 : 1 & top 21.2\% & 0.516 & 1.127 & 54\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The model earns its keep in proportion to how expensive a missed subscriber is. At 1 : 1 it saves only
+14\% against not calling anyone. At our
+assumed 5 : 1 it saves 45\%, and at 10 : 1, 54\%. The business case is therefore not ``the model
+saves money'' but ``the model saves money if the bank values a lost deposit at several wasted
+calls''.
+
+\subsection{The operating point, not the classifier}
+
+The cost-sensitive model reaches recall 0.605 where J48
+reaches 0.271, yet the two rank identically. Thus, we propose that they are being called at
+different depths, and a plain model moved to the same depth does the same work. Elkan's rule~\cite{elkan2001} says a cost-sensitive decision should call every client with $p(\texttt{yes}) \ge 1/(1+\text{ratio})$,
+which at 5 : 1 is $1/6$ rather than $1/2$, so we designed Table~\ref{tab:operating} to test our resolution.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption[The same cost reached three ways]{Each model at its own operating point, test file, at
+the assumed 5 : 1 ratio. The cost-sensitive model keeps 0.5 because its training already weights a
+miss five times; applying the $1/6$ rule as well would count the ratio twice and costs 0.664.}
+\label{tab:operating}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Cut-off} & \textbf{Called} & \textbf{Recall} & \textbf{Precision} &
+\textbf{Cost/client} \\
+\midrule
+J48               & $1/6$ & 16.0\% & 0.612 & 0.431 & \textbf{0.310} \\
+RandomForest      & $1/6$ & 16.3\% & 0.621 & 0.429 & \textbf{0.307} \\
+Cost-sensitive RF & $0.5$ & 15.4\% & 0.605 & 0.442 & \textbf{0.309} \\
+\midrule
+J48 (default)     & $0.5$ & 4.6\%  & 0.271 & 0.659 & 0.427 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All three land within 0.003 of one another and their 95\% bootstrap intervals overlap; the paired
+differences are $+0.001$ ($-0.006$ to $+0.007$) for J48 against the cost-sensitive model and
+$-0.002$ ($-0.007$ to $+0.002$) for the forest against it. Meanwhile, J48 left at the default
+cut-off costs 0.427, a third worse than any of them. The gain usually attributed to
+cost-sensitive learning here is really the gain from choosing the right cut-off.
+
+Two nearly identical numbers in this section and the last are worth separating. Sweeping every
+possible call depth finds J48's cheapest point at 15.96\% of clients, costing 0.309
+(Table~\ref{tab:cost-depth}); Elkan's $1/6$ rule, which picks a depth without looking at the
+outcomes, lands at 15.99\% and costs 0.310 (Table~\ref{tab:operating}). Both print as ``top
+16.0\%''. They are adjacent operating points, and the three-thousandth of a unit between them is
+the price of using a rule instead of hindsight --- which is the point: the rule gets essentially
+the whole benefit without needing to know the answers first.
+
+The deliverable itself is the ranked call list that the \texttt{predict} command writes
+(Figure~\ref{fig:shot-cli-predict}), giving every client a rank, a predicted probability and ---
+for the test file, where the outcome is known --- what actually happened. Among the clients in
+the top decile of J48's list, 50.2\% subscribed, against 11.27\% in the file as a whole.
+
+\section{Who ends up on the call list}
+\label{sec:fairness}
+
+A ranked call list allocates a bank's attention, so we checked who receives it: the top decile of
+the forest's list, by age band and by job (Table~\ref{tab:fairness}). Two questions have to be
+kept apart. The first is \emph{who gets called} --- whether some groups are selected far more
+often than others. The second is \emph{whether the model is equally right about them} --- whether
+the clients it picks from one group subscribe as often as the ones it picks from another. Unequal
+answers to the first question are not by themselves a fault; unequal answers to the second would
+be.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption[Who is called, and how accurately]{Top decile of the RandomForest call list (824 of 8,235
+clients), by age band and by job. ``Subscribe'' is the group's own subscription rate,
+``Selected'' the share of that group the model calls, and ``Precision'' the share of those calls
+that end in a subscription. Jobs receiving fewer than twenty calls are omitted from the lower
+panel because their precision is too noisy to read.}
+\label{tab:fairness}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Group} & \textbf{Clients} & \textbf{Subscribe} & \textbf{Selected} & \textbf{Precision} \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{By age band}} \\
+Under 25 & 201   & 22.9\% & 31.8\% & 0.469 \\
+25--59   & 7,796 & 10.1\% & 7.7\%  & 0.524 \\
+60+      & 238   & 39.5\% & 67.7\% & 0.491 \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{By job (at least twenty calls received)}} \\
+student       & 175   & 28.6\% & 48.0\% & 0.429 \\
+retired       & 311   & 26.1\% & 45.0\% & 0.479 \\
+unemployed    & 206   & 13.1\% & 15.1\% & 0.548 \\
+admin.        & 2,129 & 12.8\% & 12.9\% & 0.507 \\
+technician    & 1,351 & 11.6\% & 9.3\%  & 0.512 \\
+management    & 598   & 11.2\% & 7.7\%  & 0.544 \\
+self-employed & 281   & 11.0\% & 8.2\%  & 0.652 \\
+services      & 790   & 7.2\%  & 4.1\%  & 0.594 \\
+blue-collar   & 1,831 & 6.5\%  & 1.6\%  & 0.633 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Selection is very unequal.} A client aged 60 or over is called about nine times as often as
+one aged 25--59, and by job the range is wider still: 48\% of students are called against 1.6\%
+of blue-collar workers, a thirtyfold difference.
+
+\textbf{Accuracy is not.} Precision among those called sits at 0.47--0.52 across the three age
+bands and 0.43--0.65 across the nine jobs above, with no systematic pattern: the two most heavily
+called groups, students and the retired, have the \emph{lowest} precision of the nine, and
+blue-collar workers, who are almost never called, have one of the highest. No group is being
+phoned on visibly worse evidence than another, which is the answer to the second question.
+
+The inequality in the first answer tracks a real difference in behaviour. Clients over 60
+subscribe at 39.5\% against 10.1\% for the middle band, and students at 28.6\% against 6.5\% for
+blue-collar workers, so a good ranker \emph{should} call them more often --- that is what ranking
+means. What this check cannot settle is whether a bank should act on that difference, which is a
+question about policy rather than about the model; Section~\ref{sec:limitations} returns to it.
+
+\section{Verdict}
+\label{sec:verdict}
+
+\textbf{Of the three models, the bank should use J48.} They rank the test clients equally well
+($p = 0.45$), produce call lists within a point of each other at every depth, and reach the same
+cost of about 0.31 per client once each is called at its own cut-off. Nothing separates them on
+quality, so the tie breaks on everything else: J48 builds in 124~ms against the forest's
+2,519~ms, scores 130 times faster, and can be read and checked by a person, which matters for a
+model that decides who a bank phones. The cost-sensitive forest earns no place of its own, since
+Section~\ref{sec:business} showed that moving J48 to the $1/6$ cut-off reaches the same cost
+without the miscalibrated probabilities that reweighting leaves behind.
+
+That is the verdict \emph{among these three models}. It should be read together with the two
+findings that matter more than the choice between them --- that the operating point and the
+retraining schedule dominate the classifier, and that the ranking orders periods rather than
+clients. Chapter~\ref{ch:conclusion} takes those up.
