@@ -1,7 +1,6 @@
 # Call Smarter
 
 **IT160IU Data Mining — programming project, Fall 2026 · International University, VNU-HCM**
-Team: Lê Thái Minh Tín (ITCSIU24086, leader) · Nhi (ITCSIU24064) · Nhu (ITCSIU24065)
 
 > *We predict, immediately before each call, whether the client will subscribe to a term deposit*,
 > so the bank can rank clients and call the most promising first.
